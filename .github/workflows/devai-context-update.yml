@@ -1,0 +1,85 @@
+# DevAI CI/CD Integration - Auto-update context on pushes
+name: DevAI Context Update
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'src/**'
+      - 'components/**'
+      - 'pages/**'
+      - 'styles/**'
+      - 'package.json'
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  update-devai-context:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+      with:
+        fetch-depth: 0  # Need full history for DevAI analysis
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18'
+        cache: 'npm'
+    
+    - name: Install DevAI
+      run: npm install -g devai-context-manager
+    
+    - name: Update DevAI Context
+      run: |
+        devai scan
+        devai report > devai-report.md
+    
+    - name: Check for Context Changes
+      id: context-changes
+      run: |
+        if git diff --quiet HEAD~1 CLAUDE.md; then
+          echo "changes=false" >> $GITHUB_OUTPUT
+        else
+          echo "changes=true" >> $GITHUB_OUTPUT
+        fi
+    
+    - name: Commit Updated Context (if changed)
+      if: steps.context-changes.outputs.changes == 'true'
+      run: |
+        git config --local user.email "devai@github-actions.com"
+        git config --local user.name "DevAI Bot"
+        git add CLAUDE.md .devai/summaries/ .devai/index.json
+        git commit -m "🤖 Update DevAI context [skip ci]" || exit 0
+        git push
+    
+    - name: Comment on PR (if PR)
+      if: github.event_name == 'pull_request' && steps.context-changes.outputs.changes == 'true'
+      uses: actions/github-script@v6
+      with:
+        script: |
+          const fs = require('fs');
+          const report = fs.readFileSync('devai-report.md', 'utf8');
+          
+          github.rest.issues.createComment({
+            issue_number: context.issue.number,
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            body: `## 🤖 DevAI Context Update
+            
+This PR introduces changes that affect the project context:
+
+${report}
+
+The DevAI context has been automatically updated to help AI tools understand these changes.`
+          });
+    
+    - name: Upload Context as Artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: devai-context
+        path: |
+          CLAUDE.md
+          .devai/summaries/
+          devai-report.md

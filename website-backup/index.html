@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevAI - Never Let AI Get Lost in Your Codebase Again</title>
+    <meta name="description" content="DevAI provides intelligent AI context management for developers. Automatically scans codebases, generates rules, and ensures AI tools never get lost.">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-logo">
+                <i class="fas fa-brain"></i>
+                <span>DevAI</span>
+            </div>
+            <div class="nav-menu">
+                <a href="#features" class="nav-link">Features</a>
+                <a href="#how-it-works" class="nav-link">How It Works</a>
+                <a href="#demo" class="nav-link">Live Demo</a>
+                <a href="#status" class="nav-link">System Status</a>
+                <button class="nav-cta" onclick="scrollToDemo()">Try Now</button>
+            </div>
+            <div class="nav-toggle">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-container">
+            <div class="hero-content">
+                <h1 class="hero-title">
+                    Never Let AI Get <span class="gradient-text">Lost</span> 
+                    in Your Codebase Again
+                </h1>
+                <p class="hero-description">
+                    DevAI automatically scans your codebase, generates comprehensive rules from multiple angles, 
+                    and maintains persistent context so AI tools always understand your project structure, 
+                    patterns, and conventions.
+                </p>
+                <div class="hero-buttons">
+                    <button class="btn btn-primary" onclick="scrollToDemo()">
+                        <i class="fas fa-play"></i>
+                        See Live Demo
+                    </button>
+                    <button class="btn btn-secondary" onclick="window.open('https://github.com/user/devai', '_blank')">
+                        <i class="fab fa-github"></i>
+                        View on GitHub
+                    </button>
+                </div>
+                <div class="hero-stats">
+                    <div class="stat">
+                        <span class="stat-number" id="files-scanned">0</span>
+                        <span class="stat-label">Files Scanned</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-number" id="rules-generated">0</span>
+                        <span class="stat-label">Rules Generated</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-number" id="patterns-detected">0</span>
+                        <span class="stat-label">Patterns Detected</span>
+                    </div>
+                </div>
+            </div>
+            <div class="hero-visual">
+                <div class="code-window">
+                    <div class="code-header">
+                        <div class="code-controls">
+                            <span class="control red"></span>
+                            <span class="control yellow"></span>
+                            <span class="control green"></span>
+                        </div>
+                        <span class="code-title">CLAUDE.md - AI Context</span>
+                    </div>
+                    <div class="code-content">
+                        <div class="code-line">
+                            <span class="code-comment"># DevAI - AI Context</span>
+                        </div>
+                        <div class="code-line">
+                            <span class="code-text">*Generated automatically by DevAI Context Manager*</span>
+                        </div>
+                        <div class="code-line"></div>
+                        <div class="code-line">
+                            <span class="code-keyword">## 🎯 Quick Context</span>
+                        </div>
+                        <div class="code-line">
+                            <span class="code-property">Project Type:</span> <span class="code-value">React Application</span>
+                        </div>
+                        <div class="code-line">
+                            <span class="code-property">Technologies:</span> <span class="code-value">TypeScript, React, Node.js</span>
+                        </div>
+                        <div class="code-line">
+                            <span class="code-property">Architecture:</span> <span class="code-value">Component-based, RESTful API</span>
+                        </div>
+                        <div class="code-line"></div>
+                        <div class="code-line">
+                            <span class="code-keyword">## 🏗️ Architecture Rules</span>
+                        </div>
+                        <div class="code-line typing-animation">
+                            <span class="code-comment">// Live updates as you code...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="features">
+        <div class="container">
+            <div class="section-header">
+                <h2>Intelligent Context Management</h2>
+                <p>DevAI analyzes your codebase from every angle to provide AI with comprehensive, actionable context</p>
+            </div>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-search"></i>
+                    </div>
+                    <h3>Automatic Scanning</h3>
+                    <p>Continuously scans your codebase to understand structure, patterns, and technologies without manual configuration.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-cogs"></i>
+                    </div>
+                    <h3>Multi-Angle Analysis</h3>
+                    <p>Generates rules from 8 different perspectives: architecture, patterns, dependencies, conventions, complexity, security, performance, and testing.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-sync-alt"></i>
+                    </div>
+                    <h3>Real-time Updates</h3>
+                    <p>File watcher automatically updates context as you code, ensuring AI always has the latest project understanding.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <h3>Team Collaboration</h3>
+                    <p>Share context across team members with consensus building and conflict resolution for consistent coding standards.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-robot"></i>
+                    </div>
+                    <h3>AI Integration</h3>
+                    <p>Works with Claude, GPT-4, Codeium, TabNine, and CodeWhisperer. Smart context sizing for each AI model's capabilities.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <h3>Predictive Context</h3>
+                    <p>AI learns from your patterns and predicts what context you'll need before you ask, making interactions more efficient.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works Section -->
+    <section id="how-it-works" class="how-it-works">
+        <div class="container">
+            <div class="section-header">
+                <h2>How DevAI Works</h2>
+                <p>Four simple steps to supercharge your AI development workflow</p>
+            </div>
+            <div class="steps">
+                <div class="step">
+                    <div class="step-number">1</div>
+                    <div class="step-content">
+                        <h3>Install & Initialize</h3>
+                        <p>Run <code>npx devai init</code> in your project directory. DevAI automatically detects your project type and starts scanning.</p>
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">2</div>
+                    <div class="step-content">
+                        <h3>Automatic Analysis</h3>
+                        <p>DevAI scans your entire codebase, analyzing file patterns, dependencies, architecture, and coding conventions.</p>
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">3</div>
+                    <div class="step-content">
+                        <h3>Context Generation</h3>
+                        <p>Generates comprehensive CLAUDE.md and rule files that provide AI with deep understanding of your project.</p>
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">4</div>
+                    <div class="step-content">
+                        <h3>Continuous Updates</h3>
+                        <p>File watcher keeps context fresh as you code. AI always has the latest project understanding.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Live Demo Section -->
+    <section id="demo" class="demo">
+        <div class="container">
+            <div class="section-header">
+                <h2>Live System Demo</h2>
+                <p>Watch DevAI in action - this is our actual DevAI system monitoring itself in real-time</p>
+            </div>
+            
+            <div class="demo-controls">
+                <button class="btn btn-primary" onclick="runFullScan()">
+                    <i class="fas fa-play"></i>
+                    Run Full Scan
+                </button>
+                <button class="btn btn-secondary" onclick="toggleFileWatcher()">
+                    <i class="fas fa-eye" id="watcher-icon"></i>
+                    <span id="watcher-text">Start Watching</span>
+                </button>
+                <button class="btn btn-outline" onclick="viewGeneratedFiles()">
+                    <i class="fas fa-folder-open"></i>
+                    View Generated Files
+                </button>
+            </div>
+
+            <div class="demo-grid">
+                <!-- System Status -->
+                <div class="demo-card">
+                    <div class="demo-card-header">
+                        <h3><i class="fas fa-heartbeat"></i> System Status</h3>
+                        <div class="status-indicator" id="system-status">
+                            <span class="status-dot"></span>
+                            <span class="status-text">Initializing</span>
+                        </div>
+                    </div>
+                    <div class="demo-card-content">
+                        <div class="metric">
+                            <span class="metric-label">DevAI Version</span>
+                            <span class="metric-value" id="devai-version">1.0.0</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Last Scan</span>
+                            <span class="metric-value" id="last-scan">Never</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">File Watcher</span>
+                            <span class="metric-value" id="file-watcher-status">Stopped</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Context Files</span>
+                            <span class="metric-value" id="context-files">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scan Results -->
+                <div class="demo-card">
+                    <div class="demo-card-header">
+                        <h3><i class="fas fa-chart-pie"></i> Scan Results</h3>
+                    </div>
+                    <div class="demo-card-content">
+                        <div class="metric">
+                            <span class="metric-label">Total Files</span>
+                            <span class="metric-value" id="total-files">0</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Lines of Code</span>
+                            <span class="metric-value" id="lines-of-code">0</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Directories</span>
+                            <span class="metric-value" id="total-directories">0</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Technologies</span>
+                            <span class="metric-value" id="technologies-count">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Generated Rules -->
+                <div class="demo-card">
+                    <div class="demo-card-header">
+                        <h3><i class="fas fa-list-alt"></i> Generated Rules</h3>
+                    </div>
+                    <div class="demo-card-content">
+                        <div class="rule-category">
+                            <span class="rule-label">Architectural</span>
+                            <span class="rule-count" id="architectural-rules">0</span>
+                        </div>
+                        <div class="rule-category">
+                            <span class="rule-label">Patterns</span>
+                            <span class="rule-count" id="pattern-rules">0</span>
+                        </div>
+                        <div class="rule-category">
+                            <span class="rule-label">Dependencies</span>
+                            <span class="rule-count" id="dependency-rules">0</span>
+                        </div>
+                        <div class="rule-category">
+                            <span class="rule-label">Security</span>
+                            <span class="rule-count" id="security-rules">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Real-time Activity -->
+                <div class="demo-card activity-card">
+                    <div class="demo-card-header">
+                        <h3><i class="fas fa-activity"></i> Real-time Activity</h3>
+                        <button class="btn btn-sm" onclick="clearActivity()">Clear</button>
+                    </div>
+                    <div class="demo-card-content">
+                        <div class="activity-log" id="activity-log">
+                            <div class="activity-item">
+                                <span class="activity-time">--:--:--</span>
+                                <span class="activity-text">System ready for demo</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- File Changes Monitor -->
+            <div class="file-changes">
+                <h3><i class="fas fa-file-code"></i> File Changes Monitor</h3>
+                <div class="changes-grid" id="changes-grid">
+                    <div class="no-changes">
+                        <i class="fas fa-clock"></i>
+                        <p>Waiting for file changes...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- System Status Section -->
+    <section id="status" class="status-section">
+        <div class="container">
+            <div class="section-header">
+                <h2>DevAI System Health</h2>
+                <p>Real-time monitoring of DevAI's self-management capabilities</p>
+            </div>
+            
+            <div class="health-grid">
+                <div class="health-card">
+                    <div class="health-icon scanning">
+                        <i class="fas fa-search"></i>
+                    </div>
+                    <h3>Code Scanner</h3>
+                    <div class="health-status" id="scanner-status">Operational</div>
+                    <p>Continuously monitoring codebase changes</p>
+                </div>
+                
+                <div class="health-card">
+                    <div class="health-icon processing">
+                        <i class="fas fa-cogs"></i>
+                    </div>
+                    <h3>Rule Generator</h3>
+                    <div class="health-status" id="rules-status">Operational</div>
+                    <p>Generating context rules from 8 different angles</p>
+                </div>
+                
+                <div class="health-card">
+                    <div class="health-icon syncing">
+                        <i class="fas fa-sync-alt"></i>
+                    </div>
+                    <h3>File Watcher</h3>
+                    <div class="health-status" id="watcher-health-status">Standby</div>
+                    <p>Real-time file change detection</p>
+                </div>
+                
+                <div class="health-card">
+                    <div class="health-icon ai">
+                        <i class="fas fa-brain"></i>
+                    </div>
+                    <h3>AI Integration</h3>
+                    <div class="health-status" id="ai-status">Ready</div>
+                    <p>Context optimization for AI models</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="cta">
+        <div class="container">
+            <div class="cta-content">
+                <h2>Ready to Supercharge Your AI Development?</h2>
+                <p>Join thousands of developers who never let AI get lost in their codebases</p>
+                <div class="cta-buttons">
+                    <button class="btn btn-primary btn-large" onclick="window.open('https://github.com/user/devai', '_blank')">
+                        <i class="fab fa-github"></i>
+                        Get Started Free
+                    </button>
+                    <button class="btn btn-outline btn-large" onclick="scrollToDemo()">
+                        <i class="fas fa-play"></i>
+                        Try Live Demo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <div class="footer-logo">
+                        <i class="fas fa-brain"></i>
+                        <span>DevAI</span>
+                    </div>
+                    <p>Never let AI get lost in your codebase again.</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Product</h4>
+                    <a href="#features">Features</a>
+                    <a href="#how-it-works">How It Works</a>
+                    <a href="#demo">Live Demo</a>
+                </div>
+                <div class="footer-section">
+                    <h4>Resources</h4>
+                    <a href="#">Documentation</a>
+                    <a href="#">GitHub</a>
+                    <a href="#">Examples</a>
+                </div>
+                <div class="footer-section">
+                    <h4>Support</h4>
+                    <a href="#">Contact</a>
+                    <a href="#">Issues</a>
+                    <a href="#">Community</a>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 DevAI. Built with ❤️ for developers.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+{
+  "timestamp": "2025-08-14T10:07:51.568Z",
+  "summary": {
+    "totalTests": 15,
+    "passedTests": 13,
+    "failedTests": 2,
+    "successRate": 87,
+    "totalDurationMs": 42466
+  },
+  "tests": [
+    {
+      "name": "DevAI Initialization",
+      "status": "PASS",
+      "result": "DevAI initialized successfully",
+      "duration": 77
+    },
+    {
+      "name": "Initial Context Generation",
+      "status": "FAIL",
+      "error": "Cannot read properties of undefined (reading 'rules')",
+      "duration": 100
+    },
+    {
+      "name": "Context File Structure Validation",
+      "status": "PASS",
+      "result": "Validated 61 files, 30 directories",
+      "duration": 0
+    },
+    {
+      "name": "Website Server Launch",
+      "status": "PASS",
+      "result": "Website server started on port 3000",
+      "duration": 48
+    },
+    {
+      "name": "Website Accessibility",
+      "status": "PASS",
+      "result": "Website accessible and content loaded",
+      "duration": 33
+    },
+    {
+      "name": "DevAI Context API Endpoints",
+      "status": "PASS",
+      "result": "3/3 context endpoints accessible",
+      "duration": 5
+    },
+    {
+      "name": "File Watcher Activation",
+      "status": "PASS",
+      "result": "File watcher enabled and ready",
+      "duration": 1007
+    },
+    {
+      "name": "Self-Context Update Detection",
+      "status": "PASS",
+      "result": "Context state comparison: 4 differences detected",
+      "duration": 5007
+    },
+    {
+      "name": "Create Test File",
+      "status": "PASS",
+      "result": "Test file created",
+      "duration": 2005
+    },
+    {
+      "name": "Modify Existing File",
+      "status": "PASS",
+      "result": "package.json modified",
+      "duration": 2005
+    },
+    {
+      "name": "Context Update After File Changes",
+      "status": "PASS",
+      "result": "Context updated: 4 changes detected",
+      "duration": 5011
+    },
+    {
+      "name": "CLAUDE.md Updates",
+      "status": "FAIL",
+      "error": "CLAUDE.md timestamp is too old",
+      "duration": 1
+    },
+    {
+      "name": "Rule Files Consistency",
+      "status": "PASS",
+      "result": "5/8 rule files are consistent",
+      "duration": 1
+    },
+    {
+      "name": "Multiple File Changes Over Time",
+      "status": "PASS",
+      "result": "Processed 10 file changes",
+      "duration": 25085
+    },
+    {
+      "name": "System Resource Usage",
+      "status": "PASS",
+      "result": "Memory usage increase: 15624KB",
+      "duration": 2077
+    }
+  ],
+  "devaiStatus": {
+    "contextFilesGenerated": true,
+    "claudeMdGenerated": true,
+    "websiteRunning": true,
+    "fileWatcherActive": true
+  }
+}

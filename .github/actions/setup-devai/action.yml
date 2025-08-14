@@ -1,0 +1,188 @@
+name: 'Setup DevAI'
+description: 'Install and configure DevAI CLI for GitHub Actions workflows'
+author: 'DevAI Team'
+
+branding:
+  icon: 'brain'
+  color: 'purple'
+
+inputs:
+  version:
+    description: 'DevAI version to install'
+    required: false
+    default: 'latest'
+  
+  node-version:
+    description: 'Node.js version to use'
+    required: false
+    default: '18'
+    
+  cache:
+    description: 'Enable caching for faster subsequent runs'
+    required: false
+    default: 'true'
+    
+  team-id:
+    description: 'Team ID for team context operations'
+    required: false
+    default: ''
+    
+  api-key:
+    description: 'DevAI API key for authenticated operations'
+    required: false
+    default: ''
+    
+  config-file:
+    description: 'Path to DevAI configuration file'
+    required: false
+    default: ''
+    
+  install-only:
+    description: 'Only install DevAI CLI without running initial setup'
+    required: false
+    default: 'false'
+
+outputs:
+  devai-version:
+    description: 'Installed DevAI version'
+    value: ${{ steps.install.outputs.version }}
+    
+  cache-hit:
+    description: 'Whether cache was used for DevAI installation'
+    value: ${{ steps.cache.outputs.cache-hit }}
+    
+  config-path:
+    description: 'Path to DevAI configuration file'
+    value: ${{ steps.setup.outputs.config-path }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: 'npm'
+        
+    - name: Cache DevAI Installation
+      if: inputs.cache == 'true'
+      id: cache
+      uses: actions/cache@v3
+      with:
+        path: |
+          ~/.npm
+          ~/.devai
+        key: devai-${{ runner.os }}-${{ inputs.version }}-${{ inputs.node-version }}
+        restore-keys: |
+          devai-${{ runner.os }}-${{ inputs.version }}-
+          devai-${{ runner.os }}-
+          
+    - name: Install DevAI CLI
+      id: install
+      shell: bash
+      run: |
+        echo "🚀 Installing DevAI CLI version: ${{ inputs.version }}"
+        
+        if [ "${{ inputs.version }}" = "latest" ]; then
+          npm install -g devai
+        else
+          npm install -g devai@${{ inputs.version }}
+        fi
+        
+        # Verify installation
+        INSTALLED_VERSION=$(devai --version | head -n1 | cut -d' ' -f2)
+        echo "✅ DevAI v$INSTALLED_VERSION installed successfully"
+        echo "version=$INSTALLED_VERSION" >> $GITHUB_OUTPUT
+        
+        # Create DevAI directory if it doesn't exist
+        mkdir -p ~/.devai
+        
+    - name: Load Configuration File
+      if: inputs.config-file != ''
+      shell: bash
+      run: |
+        echo "📋 Loading DevAI configuration from: ${{ inputs.config-file }}"
+        
+        if [ -f "${{ inputs.config-file }}" ]; then
+          cp "${{ inputs.config-file }}" ~/.devai/config.json
+          echo "✅ Configuration loaded successfully"
+        else
+          echo "❌ Configuration file not found: ${{ inputs.config-file }}"
+          exit 1
+        fi
+        
+    - name: Configure DevAI Settings
+      id: setup
+      if: inputs.install-only != 'true'
+      shell: bash
+      env:
+        DEVAI_API_KEY: ${{ inputs.api-key }}
+        DEVAI_TEAM_ID: ${{ inputs.team-id }}
+      run: |
+        echo "⚙️ Configuring DevAI settings..."
+        
+        # Set API key if provided
+        if [ -n "$DEVAI_API_KEY" ]; then
+          devai config set api.key "$DEVAI_API_KEY"
+          echo "✅ API key configured"
+        fi
+        
+        # Set team ID if provided
+        if [ -n "$DEVAI_TEAM_ID" ]; then
+          devai config set team.id "$DEVAI_TEAM_ID"
+          devai config set team.autoSync true
+          echo "✅ Team configuration set: $DEVAI_TEAM_ID"
+        fi
+        
+        # Configure CI/CD specific settings
+        devai config set ci.enabled true
+        devai config set ci.platform "github-actions"
+        devai config set ci.verbose true
+        devai config set output.format "json"
+        
+        # Set GitHub-specific environment variables
+        devai config set github.repository "$GITHUB_REPOSITORY"
+        devai config set github.runId "$GITHUB_RUN_ID"
+        devai config set github.sha "$GITHUB_SHA"
+        devai config set github.ref "$GITHUB_REF"
+        
+        CONFIG_PATH="$HOME/.devai/config.json"
+        echo "config-path=$CONFIG_PATH" >> $GITHUB_OUTPUT
+        
+        echo "✅ DevAI configured for GitHub Actions"
+        
+    - name: Create Cache Directories
+      if: inputs.cache == 'true'
+      shell: bash
+      run: |
+        echo "📁 Creating cache directories..."
+        
+        # Create DevAI cache directories
+        mkdir -p ~/.devai/cache
+        mkdir -p ~/.devai/patterns
+        mkdir -p ~/.devai/rules
+        mkdir -p ~/.devai/snapshots
+        
+        # Set appropriate permissions
+        chmod -R 755 ~/.devai
+        
+        echo "✅ Cache directories created"
+        
+    - name: Validate Installation
+      shell: bash
+      run: |
+        echo "🔍 Validating DevAI installation..."
+        
+        # Check DevAI version
+        devai --version
+        
+        # Check configuration
+        devai config list
+        
+        # Test basic functionality
+        if ! devai --help >/dev/null 2>&1; then
+          echo "❌ DevAI installation validation failed"
+          exit 1
+        fi
+        
+        echo "✅ DevAI installation validated successfully"

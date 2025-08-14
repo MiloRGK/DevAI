@@ -1,0 +1,41 @@
+{
+  "name": "devai-context-manager",
+  "version": "1.0.0",
+  "description": "AI Context Management Tool - Automatically scan and analyze codebases to help AI tools understand your project",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "devai": "./bin/devai.js"
+  },
+  "keywords": ["ai", "context", "codebase", "analysis", "claude", "gpt", "development"],
+  "author": "DevAI Contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/devai-tools/devai-context-manager.git"
+  },
+  "dependencies": {
+    "glob": "^8.0.0",
+    "ignore": "^5.2.0"
+  },
+  "devDependencies": {
+    "openai": "^4.0.0",
+    "axios": "^1.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.js init",
+    "init": "node src/index.js init",
+    "scan": "node src/index.js scan", 
+    "watch": "node src/index.js watch",
+    "report": "node src/index.js report"
+  },
+  "files": [
+    "src/**/*",
+    "bin/**/*",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}

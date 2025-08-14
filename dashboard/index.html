@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevAI Context Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div class="header-content">
+                <div class="project-info">
+                    <h1><i class="fas fa-brain"></i> DevAI Dashboard</h1>
+                    <span class="project-name" id="projectName">Loading...</span>
+                </div>
+                <div class="status-indicators">
+                    <div class="status-item">
+                        <i class="fas fa-circle" id="statusDot"></i>
+                        <span id="statusText">Connecting...</span>
+                    </div>
+                    <div class="status-item">
+                        <i class="fas fa-eye" id="watcherDot"></i>
+                        <span id="watcherText">Watcher: Off</span>
+                    </div>
+                    <div class="status-item">
+                        <i class="fas fa-users" id="teamDot"></i>
+                        <span id="teamText">Team: N/A</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="dashboard-main">
+            <!-- Sidebar Navigation -->
+            <nav class="sidebar">
+                <div class="nav-item active" data-tab="overview">
+                    <i class="fas fa-home"></i>
+                    <span>Overview</span>
+                </div>
+                <div class="nav-item" data-tab="context">
+                    <i class="fas fa-sitemap"></i>
+                    <span>Context Map</span>
+                </div>
+                <div class="nav-item" data-tab="patterns">
+                    <i class="fas fa-puzzle-piece"></i>
+                    <span>Patterns</span>
+                </div>
+                <div class="nav-item" data-tab="team">
+                    <i class="fas fa-users"></i>
+                    <span>Team</span>
+                </div>
+                <div class="nav-item" data-tab="integrations">
+                    <i class="fas fa-robot"></i>
+                    <span>AI Tools</span>
+                </div>
+                <div class="nav-item" data-tab="analytics">
+                    <i class="fas fa-chart-bar"></i>
+                    <span>Analytics</span>
+                </div>
+                <div class="nav-item" data-tab="coaching">
+                    <i class="fas fa-graduation-cap"></i>
+                    <span>AI Coaching</span>
+                </div>
+                <div class="nav-item" data-tab="settings">
+                    <i class="fas fa-cog"></i>
+                    <span>Settings</span>
+                </div>
+            </nav>
+
+            <!-- Content Area -->
+            <div class="content-area">
+                
+                <!-- Overview Tab -->
+                <div class="tab-content active" id="overview-tab">
+                    <div class="overview-grid">
+                        <!-- Quick Stats -->
+                        <div class="card quick-stats">
+                            <h3><i class="fas fa-tachometer-alt"></i> Quick Stats</h3>
+                            <div class="stats-grid">
+                                <div class="stat-item">
+                                    <div class="stat-number" id="fileCount">-</div>
+                                    <div class="stat-label">Files</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="stat-number" id="lineCount">-</div>
+                                    <div class="stat-label">Lines of Code</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="stat-number" id="patternCount">-</div>
+                                    <div class="stat-label">Patterns</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="stat-number" id="ruleCount">-</div>
+                                    <div class="stat-label">Rules</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Project Health -->
+                        <div class="card health-card">
+                            <h3><i class="fas fa-heartbeat"></i> Project Health</h3>
+                            <canvas id="healthChart"></canvas>
+                            <div class="health-metrics">
+                                <div class="metric">
+                                    <span class="label">Consistency:</span>
+                                    <span class="value" id="consistencyScore">-</span>
+                                </div>
+                                <div class="metric">
+                                    <span class="label">Coverage:</span>
+                                    <span class="value" id="coverageScore">-</span>
+                                </div>
+                                <div class="metric">
+                                    <span class="label">Quality:</span>
+                                    <span class="value" id="qualityScore">-</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recent Activity -->
+                        <div class="card activity-card">
+                            <h3><i class="fas fa-clock"></i> Recent Activity</h3>
+                            <div class="activity-list" id="activityList">
+                                <div class="activity-item">
+                                    <i class="fas fa-sync activity-icon"></i>
+                                    <div class="activity-content">
+                                        <div class="activity-text">Dashboard initialized</div>
+                                        <div class="activity-time">Just now</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Technology Stack -->
+                        <div class="card tech-stack">
+                            <h3><i class="fas fa-layer-group"></i> Technology Stack</h3>
+                            <div class="tech-list" id="techList">
+                                <div class="loading">Loading...</div>
+                            </div>
+                        </div>
+
+                        <!-- AI Integration Status -->
+                        <div class="card integrations-status">
+                            <h3><i class="fas fa-robot"></i> AI Integrations</h3>
+                            <div class="integration-list" id="integrationList">
+                                <div class="loading">Loading...</div>
+                            </div>
+                        </div>
+
+                        <!-- Quick Actions -->
+                        <div class="card quick-actions">
+                            <h3><i class="fas fa-bolt"></i> Quick Actions</h3>
+                            <div class="action-buttons">
+                                <button class="action-btn primary" onclick="updateContext()">
+                                    <i class="fas fa-sync"></i>
+                                    Update Context
+                                </button>
+                                <button class="action-btn secondary" onclick="toggleWatcher()">
+                                    <i class="fas fa-eye"></i>
+                                    Toggle Watcher
+                                </button>
+                                <button class="action-btn" onclick="syncTeam()">
+                                    <i class="fas fa-users"></i>
+                                    Sync Team
+                                </button>
+                                <button class="action-btn" onclick="exportContext()">
+                                    <i class="fas fa-download"></i>
+                                    Export Context
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Context Map Tab -->
+                <div class="tab-content" id="context-tab">
+                    <div class="context-container">
+                        <div class="context-header">
+                            <h3><i class="fas fa-sitemap"></i> Project Context Map</h3>
+                            <div class="context-controls">
+                                <button class="control-btn" onclick="expandAll()">
+                                    <i class="fas fa-expand-alt"></i> Expand All
+                                </button>
+                                <button class="control-btn" onclick="collapseAll()">
+                                    <i class="fas fa-compress-alt"></i> Collapse All
+                                </button>
+                                <select id="viewMode" onchange="changeViewMode()">
+                                    <option value="tree">Tree View</option>
+                                    <option value="graph">Graph View</option>
+                                    <option value="hierarchy">Hierarchy View</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="context-visualization">
+                            <div id="contextTree" class="context-tree"></div>
+                            <div id="contextGraph" class="context-graph" style="display: none;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Patterns Tab -->
+                <div class="tab-content" id="patterns-tab">
+                    <div class="patterns-container">
+                        <div class="patterns-header">
+                            <h3><i class="fas fa-puzzle-piece"></i> Code Patterns & Rules</h3>
+                            <div class="pattern-filters">
+                                <select id="patternCategory">
+                                    <option value="all">All Categories</option>
+                                    <option value="naming">Naming Conventions</option>
+                                    <option value="structure">Code Structure</option>
+                                    <option value="architecture">Architecture</option>
+                                    <option value="testing">Testing</option>
+                                </select>
+                                <input type="text" id="patternSearch" placeholder="Search patterns...">
+                            </div>
+                        </div>
+                        <div class="patterns-grid" id="patternsGrid">
+                            <div class="loading">Loading patterns...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Team Tab -->
+                <div class="tab-content" id="team-tab">
+                    <div class="team-container">
+                        <div class="team-header">
+                            <h3><i class="fas fa-users"></i> Team Collaboration</h3>
+                            <button class="control-btn" onclick="syncTeamContext()">
+                                <i class="fas fa-sync"></i> Sync Now
+                            </button>
+                        </div>
+                        <div class="team-content">
+                            <div class="team-overview">
+                                <div class="card">
+                                    <h4>Team Members</h4>
+                                    <div id="teamMembers" class="member-list">
+                                        <div class="loading">Loading team data...</div>
+                                    </div>
+                                </div>
+                                <div class="card">
+                                    <h4>Pattern Consensus</h4>
+                                    <canvas id="consensusChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="team-details">
+                                <div class="card">
+                                    <h4>Recent Conflicts</h4>
+                                    <div id="conflictList" class="conflict-list">
+                                        <div class="no-data">No conflicts detected</div>
+                                    </div>
+                                </div>
+                                <div class="card">
+                                    <h4>Collaboration Metrics</h4>
+                                    <div class="metrics-grid" id="teamMetrics">
+                                        <div class="loading">Loading metrics...</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Other tabs would continue here... -->
+                
+            </div>
+        </main>
+    </div>
+
+    <!-- Notification System -->
+    <div id="notifications" class="notification-container"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Loading DevAI Dashboard...</div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="dashboard.js"></script>
+</body>
+</html>

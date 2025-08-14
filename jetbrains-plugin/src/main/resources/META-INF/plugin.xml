@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<idea-plugin>
+    <id>com.devai.context-manager</id>
+    <name>DevAI Context Manager</name>
+    <vendor email="support@devai.dev" url="https://devai.dev">DevAI</vendor>
+    
+    <description><![CDATA[
+        <p>DevAI Context Manager brings intelligent AI context awareness to JetBrains IDEs.</p>
+        
+        <h3>🎯 Never Let AI Get Lost Again</h3>
+        <p>Automatically scan your project, generate comprehensive context maps, and ensure AI assistants 
+        always understand your code patterns, architecture, and conventions.</p>
+        
+        <h3>✨ Key Features</h3>
+        <ul>
+            <li><strong>Smart Context Generation</strong> - Analyzes your codebase patterns, naming conventions, and architectural decisions</li>
+            <li><strong>Multi-AI Integration</strong> - Works with GitHub Copilot, CodeWhisperer, TabNine, Codeium, and more</li>
+            <li><strong>Real-time Updates</strong> - Context stays fresh as your codebase evolves</li>
+            <li><strong>Team Collaboration</strong> - Share context patterns across your development team</li>
+            <li><strong>AI Coaching</strong> - Get suggestions for better AI interactions</li>
+            <li><strong>Monorepo Support</strong> - Handles complex project structures with cross-project insights</li>
+            <li><strong>Visual Dashboard</strong> - See your project context at a glance</li>
+        </ul>
+        
+        <h3>🚀 How It Works</h3>
+        <ol>
+            <li>DevAI scans your project and identifies patterns</li>
+            <li>Generates AI-optimized context summaries</li>
+            <li>Integrates with your favorite AI coding assistants</li>
+            <li>AI now gives responses that match YOUR codebase patterns</li>
+        </ol>
+        
+        <p><strong>Transform your AI coding experience from generic to project-perfect!</strong></p>
+    ]]></description>
+    
+    <change-notes><![CDATA[
+        <h3>Version 1.0.0</h3>
+        <ul>
+            <li>🎉 Initial release</li>
+            <li>📊 Complete project context analysis</li>
+            <li>🤖 Multi-AI tool integration</li>
+            <li>👥 Team context sharing</li>
+            <li>🧠 AI interaction coaching</li>
+            <li>📱 Visual context dashboard</li>
+            <li>⚡ Real-time context updates</li>
+        </ul>
+    ]]></change-notes>
+    
+    <!-- Product and plugin compatibility requirements -->
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.lang</depends>
+    <depends optional="true" config-file="javascript.xml">JavaScript</depends>
+    <depends optional="true" config-file="python.xml">PythonCore</depends>
+    <depends optional="true" config-file="java.xml">com.intellij.java</depends>
+    
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- Application Services -->
+        <applicationService 
+            serviceImplementation="com.devai.services.DevAIApplicationService"/>
+        <projectService 
+            serviceImplementation="com.devai.services.DevAIProjectService"/>
+            
+        <!-- Tool Windows -->
+        <toolWindow id="DevAI Context" 
+                   secondary="true" 
+                   icon="/icons/devai.svg" 
+                   anchor="right"
+                   factoryClass="com.devai.toolwindows.DevAIToolWindowFactory"/>
+        
+        <!-- Actions -->
+        <group id="DevAI.MainMenu" text="DevAI" popup="true">
+            <add-to-group group-id="MainMenu" anchor="last"/>
+            
+            <action id="DevAI.InitializeContext" 
+                   class="com.devai.actions.InitializeContextAction" 
+                   text="Initialize Project Context"
+                   description="Scan and initialize DevAI context for this project"
+                   icon="/icons/initialize.svg"/>
+                   
+            <action id="DevAI.UpdateContext" 
+                   class="com.devai.actions.UpdateContextAction" 
+                   text="Update Context"
+                   description="Refresh project context"
+                   icon="/icons/refresh.svg"/>
+                   
+            <action id="DevAI.ViewContext" 
+                   class="com.devai.actions.ViewContextAction" 
+                   text="View Project Context"
+                   description="Open context dashboard"
+                   icon="/icons/dashboard.svg"/>
+                   
+            <separator/>
+            
+            <action id="DevAI.TeamSync" 
+                   class="com.devai.actions.TeamSyncAction" 
+                   text="Sync Team Context"
+                   description="Synchronize context with team members"
+                   icon="/icons/team.svg"/>
+                   
+            <action id="DevAI.CoachingReport" 
+                   class="com.devai.actions.CoachingReportAction" 
+                   text="AI Coaching Report"
+                   description="View AI interaction coaching insights"
+                   icon="/icons/coaching.svg"/>
+                   
+            <separator/>
+            
+            <action id="DevAI.Settings" 
+                   class="com.devai.actions.SettingsAction" 
+                   text="Settings"
+                   description="Configure DevAI settings"
+                   icon="/icons/settings.svg"/>
+        </group>
+        
+        <!-- Context Menu Actions -->
+        <group id="DevAI.ContextMenu">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <separator/>
+            
+            <action id="DevAI.GetFileContext" 
+                   class="com.devai.actions.GetFileContextAction" 
+                   text="Get AI Context for File"
+                   description="Generate AI context for current file"
+                   icon="/icons/file-context.svg"/>
+                   
+            <action id="DevAI.ExplainCode" 
+                   class="com.devai.actions.ExplainCodeAction" 
+                   text="Explain with Context"
+                   description="Get AI explanation with project context"
+                   icon="/icons/explain.svg"/>
+        </group>
+        
+        <!-- Status Bar -->
+        <statusBarWidgetFactory 
+            implementation="com.devai.statusbar.DevAIStatusBarWidgetFactory"/>
+            
+        <!-- Settings -->
+        <applicationConfigurable 
+            parentId="tools" 
+            instance="com.devai.settings.DevAIConfigurable"
+            id="com.devai.settings.DevAIConfigurable"
+            displayName="DevAI Context Manager"/>
+            
+        <!-- File Watchers -->
+        <fileDocumentManagerListener 
+            implementation="com.devai.listeners.FileChangeListener"/>
+        <vfsListener 
+            implementation="com.devai.listeners.VfsChangeListener"/>
+            
+        <!-- Notifications -->
+        <notificationGroup id="DevAI.Notifications" 
+                          displayType="BALLOON" 
+                          key="devai.notification.group"/>
+                          
+        <!-- Inspections -->
+        <localInspection 
+            language=""
+            shortName="DevAIContextRecommendation"
+            bundle="messages.DevAIBundle"
+            key="inspection.context.recommendation"
+            groupName="DevAI"
+            enabledByDefault="true"
+            level="INFORMATION"
+            implementationClass="com.devai.inspections.ContextRecommendationInspection"/>
+    </extensions>
+    
+    <actions>
+        <!-- Keyboard Shortcuts -->
+        <action id="DevAI.QuickContext" 
+               class="com.devai.actions.QuickContextAction"
+               text="Quick Context View"
+               description="Show quick context overlay">
+            <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt C"/>
+        </action>
+        
+        <action id="DevAI.ToggleWatcher" 
+               class="com.devai.actions.ToggleWatcherAction"
+               text="Toggle Context Watcher"
+               description="Enable/disable real-time context updates">
+            <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt W"/>
+        </action>
+    </actions>
+    
+    <applicationListeners>
+        <listener class="com.devai.listeners.ProjectOpenListener"
+                 topic="com.intellij.openapi.project.ProjectManagerListener"/>
+        <listener class="com.devai.listeners.ApplicationShutdownListener"
+                 topic="com.intellij.openapi.application.ApplicationListener"/>
+    </applicationListeners>
+</idea-plugin>

@@ -1,0 +1,232 @@
+{
+  "projects": [
+    {
+      "id": "devai-context-manager",
+      "name": "🤖 DevAI Context Manager",
+      "status": "active",
+      "files": 87,
+      "lines": 8500,
+      "accuracy": 99,
+      "lastScan": "2025-08-14T12:43:44.510Z",
+      "technologies": [
+        "TypeScript",
+        "JavaScript",
+        "Node.js",
+        "VS Code Extension"
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "date": "2025-07-15",
+      "total": 59,
+      "successful": 34,
+      "platform": "Claude"
+    },
+    {
+      "date": "2025-07-16",
+      "total": 33,
+      "successful": 39,
+      "platform": "Claude"
+    },
+    {
+      "date": "2025-07-17",
+      "total": 57,
+      "successful": 35,
+      "platform": "Claude"
+    },
+    {
+      "date": "2025-07-18",
+      "total": 68,
+      "successful": 41,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-07-19",
+      "total": 52,
+      "successful": 31,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-07-20",
+      "total": 34,
+      "successful": 19,
+      "platform": "Claude"
+    },
+    {
+      "date": "2025-07-21",
+      "total": 64,
+      "successful": 42,
+      "platform": "GPT-4"
+    },
+    {
+      "date": "2025-07-22",
+      "total": 50,
+      "successful": 21,
+      "platform": "Claude"
+    },
+    {
+      "date": "2025-07-23",
+      "total": 33,
+      "successful": 36,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-07-24",
+      "total": 28,
+      "successful": 49,
+      "platform": "GPT-4"
+    },
+    {
+      "date": "2025-07-25",
+      "total": 39,
+      "successful": 50,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-07-26",
+      "total": 49,
+      "successful": 53,
+      "platform": "Claude"
+    },
+    {
+      "date": "2025-07-27",
+      "total": 28,
+      "successful": 30,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-07-28",
+      "total": 32,
+      "successful": 42,
+      "platform": "GPT-4"
+    },
+    {
+      "date": "2025-07-29",
+      "total": 40,
+      "successful": 36,
+      "platform": "Claude"
+    },
+    {
+      "date": "2025-07-30",
+      "total": 44,
+      "successful": 43,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-07-31",
+      "total": 35,
+      "successful": 20,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-08-01",
+      "total": 46,
+      "successful": 20,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-08-02",
+      "total": 48,
+      "successful": 45,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-08-03",
+      "total": 56,
+      "successful": 26,
+      "platform": "GPT-4"
+    },
+    {
+      "date": "2025-08-04",
+      "total": 23,
+      "successful": 49,
+      "platform": "GPT-4"
+    },
+    {
+      "date": "2025-08-05",
+      "total": 62,
+      "successful": 52,
+      "platform": "GPT-4"
+    },
+    {
+      "date": "2025-08-06",
+      "total": 35,
+      "successful": 46,
+      "platform": "GPT-4"
+    },
+    {
+      "date": "2025-08-07",
+      "total": 48,
+      "successful": 23,
+      "platform": "Claude"
+    },
+    {
+      "date": "2025-08-08",
+      "total": 45,
+      "successful": 24,
+      "platform": "Claude"
+    },
+    {
+      "date": "2025-08-09",
+      "total": 55,
+      "successful": 42,
+      "platform": "GPT-4"
+    },
+    {
+      "date": "2025-08-10",
+      "total": 62,
+      "successful": 35,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-08-11",
+      "total": 38,
+      "successful": 35,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-08-12",
+      "total": 65,
+      "successful": 35,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-08-13",
+      "total": 56,
+      "successful": 51,
+      "platform": "Copilot"
+    },
+    {
+      "date": "2025-08-14",
+      "total": 39,
+      "successful": 30,
+      "platform": "Copilot"
+    }
+  ],
+  "performance": {
+    "totalProjects": 1,
+    "totalInteractions": 519,
+    "contextAccuracy": 98,
+    "timeSaved": 115
+  },
+  "learning": {
+    "successRate": 0.93,
+    "totalFeedback": 156,
+    "improvements": 28,
+    "platformPerformance": {
+      "Claude": {
+        "successRate": 0.91,
+        "interactions": 380
+      },
+      "GPT-4": {
+        "successRate": 0.88,
+        "interactions": 290
+      },
+      "Copilot": {
+        "successRate": 0.85,
+        "interactions": 177
+      }
+    }
+  }
+}

@@ -1,0 +1,169 @@
+{
+  "name": "devai-context-manager",
+  "displayName": "DevAI Context Manager",
+  "description": "AI context management for better code assistance",
+  "version": "1.0.0",
+  "publisher": "devai",
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": ["Other", "Machine Learning"],
+  "keywords": ["ai", "context", "codebase", "assistant", "copilot"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "devai.initialize",
+        "title": "Initialize DevAI Context",
+        "category": "DevAI"
+      },
+      {
+        "command": "devai.scan",
+        "title": "Scan Project",
+        "category": "DevAI"
+      },
+      {
+        "command": "devai.getContext",
+        "title": "Get AI Context",
+        "category": "DevAI"
+      },
+      {
+        "command": "devai.searchProject",
+        "title": "Search Project Context",
+        "category": "DevAI"
+      },
+      {
+        "command": "devai.getFileContext",
+        "title": "Get File Context",
+        "category": "DevAI"
+      },
+      {
+        "command": "devai.toggleWatcher",
+        "title": "Toggle File Watcher",
+        "category": "DevAI"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "devai.getFileContext",
+          "when": "resourceExtname =~ /\\.(js|jsx|ts|tsx|py|java|go|rs)$/",
+          "group": "devai"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "devai.getFileContext",
+          "when": "resourceExtname =~ /\\.(js|jsx|ts|tsx|py|java|go|rs)$/",
+          "group": "devai"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "devai.initialize"
+        },
+        {
+          "command": "devai.scan"
+        },
+        {
+          "command": "devai.getContext"
+        },
+        {
+          "command": "devai.searchProject"
+        },
+        {
+          "command": "devai.getFileContext",
+          "when": "editorIsOpen"
+        },
+        {
+          "command": "devai.toggleWatcher"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "devai",
+          "title": "DevAI Context",
+          "icon": "$(robot)"
+        }
+      ]
+    },
+    "views": {
+      "devai": [
+        {
+          "id": "devaiOverview",
+          "name": "Project Overview",
+          "when": "devai.contextExists"
+        },
+        {
+          "id": "devaiPatterns",
+          "name": "Common Patterns",
+          "when": "devai.contextExists"
+        },
+        {
+          "id": "devaiRules",
+          "name": "Project Rules",
+          "when": "devai.contextExists"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "DevAI Context Manager",
+      "properties": {
+        "devai.autoScan": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically scan project on startup"
+        },
+        "devai.watchFiles": {
+          "type": "boolean", 
+          "default": true,
+          "description": "Watch for file changes and update context"
+        },
+        "devai.generateClaudeFile": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically generate CLAUDE.md file"
+        },
+        "devai.showNotifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show notifications for context updates"
+        },
+        "devai.copilotIntegration": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enhanced GitHub Copilot integration"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src --ext ts",
+    "test": "node ./out/test/runTest.js",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.74.0",
+    "@types/node": "16.x",
+    "@typescript-eslint/eslint-plugin": "^5.45.0",
+    "@typescript-eslint/parser": "^5.45.0",
+    "eslint": "^8.28.0",
+    "typescript": "^4.9.4",
+    "@vscode/test-electron": "^2.2.0",
+    "vsce": "^2.15.0"
+  },
+  "dependencies": {
+    "chokidar": "^3.5.3",
+    "glob": "^10.3.10",
+    "ignore": "^5.3.0"
+  }
+}

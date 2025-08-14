@@ -1,0 +1,334 @@
+name: DevAI Team Context Synchronization
+
+on:
+  schedule:
+    # Sync team context every 4 hours during work days
+    - cron: '0 */4 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force_sync:
+        description: 'Force complete team context synchronization'
+        required: false
+        default: 'false'
+        type: boolean
+      resolve_conflicts:
+        description: 'Auto-resolve pattern conflicts'
+        required: false
+        default: 'false'
+        type: boolean
+      team_id:
+        description: 'Specific team ID to sync (leave empty for all teams)'
+        required: false
+        type: string
+
+env:
+  NODE_VERSION: '18'
+  DEVAI_VERSION: 'latest'
+
+jobs:
+  team-context-sync:
+    name: Synchronize Team Context
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    
+    strategy:
+      matrix:
+        team: ${{ fromJson(vars.DEVAI_TEAMS || '["default"]') }}
+      fail-fast: false  # Continue with other teams if one fails
+      
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.DEVAI_BOT_TOKEN || github.token }}
+          
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          
+      - name: Install DevAI CLI
+        run: |
+          npm install -g devai@${{ env.DEVAI_VERSION }}
+          devai --version
+          
+      - name: Configure DevAI Team Settings
+        env:
+          DEVAI_API_KEY: ${{ secrets.DEVAI_API_KEY }}
+          DEVAI_TEAM_TOKEN: ${{ secrets.DEVAI_TEAM_TOKEN }}
+        run: |
+          # Set team-specific configuration
+          TEAM_ID="${{ github.event.inputs.team_id || matrix.team }}"
+          
+          echo "🔧 Configuring DevAI for team: $TEAM_ID"
+          
+          devai config set team.id "$TEAM_ID"
+          devai config set team.autoSync true
+          devai config set team.conflictResolution "majority"
+          
+          if [ "${{ github.event.inputs.resolve_conflicts }}" = "true" ]; then
+            devai config set team.autoResolveConflicts true
+          fi
+          
+      - name: Fetch Current Team Context
+        id: fetch
+        env:
+          DEVAI_API_KEY: ${{ secrets.DEVAI_API_KEY }}
+        run: |
+          TEAM_ID="${{ github.event.inputs.team_id || matrix.team }}"
+          
+          echo "📥 Fetching current team context for: $TEAM_ID"
+          
+          # Download current team context
+          devai team fetch --team-id="$TEAM_ID" --output=.devai/team-context.json
+          
+          if [ -f .devai/team-context.json ]; then
+            MEMBER_COUNT=$(jq -r '.members | length // 0' .devai/team-context.json)
+            PATTERN_COUNT=$(jq -r '.patterns | length // 0' .devai/team-context.json)
+            LAST_SYNC=$(jq -r '.lastSync // "never"' .devai/team-context.json)
+            
+            echo "👥 Team Members: $MEMBER_COUNT"
+            echo "🧩 Shared Patterns: $PATTERN_COUNT"
+            echo "🕒 Last Sync: $LAST_SYNC"
+            
+            echo "member-count=$MEMBER_COUNT" >> $GITHUB_OUTPUT
+            echo "pattern-count=$PATTERN_COUNT" >> $GITHUB_OUTPUT
+            echo "context-exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "⚠️ No existing team context found"
+            echo "context-exists=false" >> $GITHUB_OUTPUT
+          fi
+          
+      - name: Analyze Local Project Context
+        run: |
+          echo "🔍 Analyzing local project context..."
+          
+          # Generate local context for comparison
+          devai scan --team-mode --output=.devai/local-context.json
+          
+          LOCAL_PATTERNS=$(jq -r '.patterns | length // 0' .devai/local-context.json)
+          LOCAL_RULES=$(jq -r '.rules | length // 0' .devai/local-context.json)
+          
+          echo "🏠 Local Patterns: $LOCAL_PATTERNS"
+          echo "📋 Local Rules: $LOCAL_RULES"
+          
+      - name: Compare and Merge Contexts
+        id: merge
+        run: |
+          echo "🔀 Comparing local and team contexts..."
+          
+          # Compare contexts and identify differences
+          devai team compare --local=.devai/local-context.json --team=.devai/team-context.json --output=.devai/context-diff.json
+          
+          if [ -f .devai/context-diff.json ]; then
+            CONFLICTS=$(jq -r '.conflicts | length // 0' .devai/context-diff.json)
+            NEW_PATTERNS=$(jq -r '.newPatterns | length // 0' .devai/context-diff.json)
+            UPDATED_PATTERNS=$(jq -r '.updatedPatterns | length // 0' .devai/context-diff.json)
+            
+            echo "⚔️ Conflicts: $CONFLICTS"
+            echo "🆕 New Patterns: $NEW_PATTERNS"
+            echo "🔄 Updated Patterns: $UPDATED_PATTERNS"
+            
+            echo "conflicts=$CONFLICTS" >> $GITHUB_OUTPUT
+            echo "new-patterns=$NEW_PATTERNS" >> $GITHUB_OUTPUT
+            echo "updated-patterns=$UPDATED_PATTERNS" >> $GITHUB_OUTPUT
+            
+            # Auto-merge if no conflicts or auto-resolve is enabled
+            if [ "$CONFLICTS" -eq 0 ] || [ "${{ github.event.inputs.resolve_conflicts }}" = "true" ]; then
+              echo "✅ Proceeding with context merge"
+              devai team merge --auto-resolve --output=.devai/merged-context.json
+              echo "merge-success=true" >> $GITHUB_OUTPUT
+            else
+              echo "⚠️ Manual conflict resolution required"
+              echo "merge-success=false" >> $GITHUB_OUTPUT
+            fi
+          fi
+          
+      - name: Sync Context to Team
+        if: steps.merge.outputs.merge-success == 'true' || github.event.inputs.force_sync == 'true'
+        env:
+          DEVAI_API_KEY: ${{ secrets.DEVAI_API_KEY }}
+        run: |
+          TEAM_ID="${{ github.event.inputs.team_id || matrix.team }}"
+          
+          echo "🚀 Syncing merged context to team: $TEAM_ID"
+          
+          # Upload merged context to team
+          if [ -f .devai/merged-context.json ]; then
+            devai team push --team-id="$TEAM_ID" --context=.devai/merged-context.json --message="Automated sync from GitHub Actions"
+          else
+            devai team push --team-id="$TEAM_ID" --context=.devai/local-context.json --message="Initial sync from GitHub Actions"
+          fi
+          
+          echo "✅ Team context synchronized successfully"
+          
+      - name: Generate Sync Report
+        run: |
+          TEAM_ID="${{ github.event.inputs.team_id || matrix.team }}"
+          
+          echo "📊 Generating team sync report..."
+          
+          cat > team-sync-report.md << EOF
+          # DevAI Team Sync Report
+          
+          **Team ID:** $TEAM_ID  
+          **Sync Time:** $(date -u +"%Y-%m-%d %H:%M:%S UTC")  
+          **Repository:** ${{ github.repository }}  
+          **Workflow Run:** [${{ github.run_id }}](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})
+          
+          ## 📈 Sync Statistics
+          
+          - **Team Members:** ${{ steps.fetch.outputs.member-count || 'N/A' }}
+          - **Shared Patterns:** ${{ steps.fetch.outputs.pattern-count || 'N/A' }}
+          - **New Patterns:** ${{ steps.merge.outputs.new-patterns || '0' }}
+          - **Updated Patterns:** ${{ steps.merge.outputs.updated-patterns || '0' }}
+          - **Conflicts:** ${{ steps.merge.outputs.conflicts || '0' }}
+          
+          ## 🔄 Sync Status
+          
+          EOF
+          
+          if [ "${{ steps.merge.outputs.merge-success }}" = "true" ]; then
+            echo "✅ **Status:** Successfully synchronized" >> team-sync-report.md
+          elif [ "${{ steps.merge.outputs.conflicts }}" -gt 0 ]; then
+            echo "⚠️ **Status:** Conflicts detected - manual resolution required" >> team-sync-report.md
+          else
+            echo "ℹ️ **Status:** No changes to synchronize" >> team-sync-report.md
+          fi
+          
+          # Add conflict details if any
+          if [ -f .devai/context-diff.json ] && [ "${{ steps.merge.outputs.conflicts }}" -gt 0 ]; then
+            echo "" >> team-sync-report.md
+            echo "## ⚔️ Conflict Details" >> team-sync-report.md
+            echo "" >> team-sync-report.md
+            jq -r '.conflicts[] | "- **\(.pattern)**: \(.description)"' .devai/context-diff.json >> team-sync-report.md
+          fi
+          
+      - name: Notify Team on Conflicts
+        if: steps.merge.outputs.conflicts > 0
+        uses: actions/github-script@v7
+        env:
+          TEAM_ID: ${{ github.event.inputs.team_id || matrix.team }}
+          CONFLICTS: ${{ steps.merge.outputs.conflicts }}
+        with:
+          script: |
+            const teamId = process.env.TEAM_ID;
+            const conflicts = process.env.CONFLICTS;
+            
+            const issue = await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `🔥 DevAI Team Context Conflicts - ${teamId}`,
+              body: `## Team Context Sync Conflicts Detected
+              
+              **Team:** ${teamId}  
+              **Conflicts:** ${conflicts}  
+              **Workflow:** [${context.runId}](https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})
+              
+              ### Action Required
+              
+              Team context synchronization has detected pattern conflicts that require manual resolution. Please review the sync report and resolve conflicts to maintain team consistency.
+              
+              ### Next Steps
+              
+              1. Review the detailed conflict analysis in the workflow artifacts
+              2. Coordinate with team members to resolve pattern differences
+              3. Run the workflow again with \`resolve_conflicts: true\` to auto-resolve, or
+              4. Manually merge patterns and push the resolved context
+              
+              ---
+              🤖 *Automated notification from DevAI Team Sync*`,
+              labels: ['devai', 'team-sync', 'conflict-resolution']
+            });
+            
+            console.log(`Created issue #${issue.data.number} for team sync conflicts`);
+            
+      - name: Update Team Status Badge
+        if: always()
+        env:
+          DEVAI_API_KEY: ${{ secrets.DEVAI_API_KEY }}
+        run: |
+          TEAM_ID="${{ github.event.inputs.team_id || matrix.team }}"
+          
+          # Update team sync status
+          if [ "${{ steps.merge.outputs.merge-success }}" = "true" ]; then
+            STATUS="success"
+            MESSAGE="Team context synchronized"
+          elif [ "${{ steps.merge.outputs.conflicts }}" -gt 0 ]; then
+            STATUS="warning"
+            MESSAGE="Conflicts require resolution"
+          else
+            STATUS="info"
+            MESSAGE="No changes to sync"
+          fi
+          
+          # Update status via DevAI API
+          devai team status --team-id="$TEAM_ID" --status="$STATUS" --message="$MESSAGE" || true
+          
+      - name: Upload Sync Artifacts
+        uses: actions/upload-artifact@v3
+        if: always()
+        with:
+          name: team-sync-${{ matrix.team }}-${{ github.run_number }}
+          path: |
+            team-sync-report.md
+            .devai/team-context.json
+            .devai/local-context.json
+            .devai/context-diff.json
+            .devai/merged-context.json
+          retention-days: 30
+
+  create-sync-summary:
+    name: Create Team Sync Summary
+    runs-on: ubuntu-latest
+    needs: team-context-sync
+    if: always()
+    timeout-minutes: 5
+    
+    steps:
+      - name: Download All Sync Reports
+        uses: actions/download-artifact@v3
+        with:
+          path: sync-reports
+          
+      - name: Generate Global Sync Summary
+        run: |
+          echo "📋 Generating global team sync summary..."
+          
+          cat > global-sync-summary.md << EOF
+          # DevAI Global Team Sync Summary
+          
+          **Sync Time:** $(date -u +"%Y-%m-%d %H:%M:%S UTC")  
+          **Repository:** ${{ github.repository }}  
+          **Workflow Run:** [${{ github.run_id }}](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})
+          
+          ## Team Sync Results
+          
+          EOF
+          
+          # Process each team's sync report
+          for team_dir in sync-reports/team-sync-*/; do
+            if [ -d "$team_dir" ]; then
+              team_name=$(basename "$team_dir" | sed 's/team-sync-\(.*\)-[0-9]*/\1/')
+              echo "### Team: $team_name" >> global-sync-summary.md
+              
+              if [ -f "$team_dir/team-sync-report.md" ]; then
+                # Extract key info from individual report
+                grep -E "(Status|Team Members|Conflicts)" "$team_dir/team-sync-report.md" | head -10 >> global-sync-summary.md
+              else
+                echo "❌ Sync failed or incomplete" >> global-sync-summary.md
+              fi
+              
+              echo "" >> global-sync-summary.md
+            fi
+          done
+          
+          echo "✅ Global sync summary generated"
+          
+      - name: Upload Global Summary
+        uses: actions/upload-artifact@v3
+        with:
+          name: global-team-sync-summary
+          path: global-sync-summary.md
+          retention-days: 90

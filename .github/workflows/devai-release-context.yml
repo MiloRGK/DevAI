@@ -1,0 +1,497 @@
+name: DevAI Release Context Management
+
+on:
+  release:
+    types: [published, created]
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to process'
+        required: true
+        type: string
+      create_context_snapshot:
+        description: 'Create context snapshot for this release'
+        required: false
+        default: 'true'
+        type: boolean
+      update_marketplace:
+        description: 'Update context marketplace with patterns'
+        required: false
+        default: 'false'
+        type: boolean
+
+env:
+  NODE_VERSION: '18'
+  DEVAI_VERSION: 'latest'
+
+jobs:
+  release-context-snapshot:
+    name: Create Release Context Snapshot
+    runs-on: ubuntu-latest
+    if: github.event.inputs.create_context_snapshot != 'false'
+    timeout-minutes: 15
+    
+    outputs:
+      snapshot-version: ${{ steps.snapshot.outputs.version }}
+      pattern-count: ${{ steps.snapshot.outputs.pattern-count }}
+      snapshot-size: ${{ steps.snapshot.outputs.size }}
+      
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for changelog generation
+          
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          
+      - name: Install DevAI CLI
+        run: |
+          npm install -g devai@${{ env.DEVAI_VERSION }}
+          devai --version
+          
+      - name: Extract Release Information
+        id: release-info
+        run: |
+          # Get release tag from various sources
+          if [ -n "${{ github.event.inputs.release_tag }}" ]; then
+            RELEASE_TAG="${{ github.event.inputs.release_tag }}"
+          elif [ -n "${{ github.event.release.tag_name }}" ]; then
+            RELEASE_TAG="${{ github.event.release.tag_name }}"
+          elif [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then
+            RELEASE_TAG="${GITHUB_REF#refs/tags/}"
+          else
+            RELEASE_TAG="snapshot-$(date +%Y%m%d-%H%M%S)"
+          fi
+          
+          echo "release-tag=$RELEASE_TAG" >> $GITHUB_OUTPUT
+          echo "🏷️ Processing release: $RELEASE_TAG"
+          
+          # Extract version number (remove 'v' prefix if present)
+          VERSION="${RELEASE_TAG#v}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "📦 Version: $VERSION"
+          
+      - name: Generate Comprehensive Context Analysis
+        run: |
+          echo "🔍 Generating comprehensive context analysis for release..."
+          
+          # Run full context analysis
+          devai scan --type=release --comprehensive --output=.devai/release-context.json
+          
+          # Generate release-specific patterns
+          devai patterns extract --release-mode --output=.devai/release-patterns.json
+          
+          # Generate architectural documentation
+          devai architecture analyze --output=.devai/architecture-snapshot.json
+          
+          echo "✅ Context analysis completed"
+          
+      - name: Create Context Snapshot
+        id: snapshot
+        run: |
+          RELEASE_TAG="${{ steps.release-info.outputs.release-tag }}"
+          VERSION="${{ steps.release-info.outputs.version }}"
+          
+          echo "📸 Creating context snapshot for $RELEASE_TAG..."
+          
+          # Create comprehensive snapshot
+          devai snapshot create \
+            --version="$VERSION" \
+            --tag="$RELEASE_TAG" \
+            --include-patterns \
+            --include-rules \
+            --include-architecture \
+            --include-metrics \
+            --output=.devai/snapshots/
+          
+          # Calculate snapshot metrics
+          SNAPSHOT_FILE=".devai/snapshots/devai-snapshot-$VERSION.json"
+          
+          if [ -f "$SNAPSHOT_FILE" ]; then
+            PATTERN_COUNT=$(jq -r '.patterns | length // 0' "$SNAPSHOT_FILE")
+            SNAPSHOT_SIZE=$(stat -f%z "$SNAPSHOT_FILE" 2>/dev/null || stat -c%s "$SNAPSHOT_FILE" 2>/dev/null || echo "0")
+            SNAPSHOT_SIZE_KB=$((SNAPSHOT_SIZE / 1024))
+            
+            echo "📊 Snapshot Metrics:"
+            echo "  Version: $VERSION"
+            echo "  Patterns: $PATTERN_COUNT"
+            echo "  Size: ${SNAPSHOT_SIZE_KB}KB"
+            
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+            echo "pattern-count=$PATTERN_COUNT" >> $GITHUB_OUTPUT
+            echo "size=${SNAPSHOT_SIZE_KB}KB" >> $GITHUB_OUTPUT
+          else
+            echo "❌ Snapshot creation failed"
+            exit 1
+          fi
+          
+      - name: Generate Release Context Documentation
+        run: |
+          VERSION="${{ steps.release-info.outputs.version }}"
+          RELEASE_TAG="${{ steps.release-info.outputs.release-tag }}"
+          
+          echo "📚 Generating release context documentation..."
+          
+          # Generate comprehensive documentation
+          devai docs generate \
+            --version="$VERSION" \
+            --format=markdown \
+            --include-patterns \
+            --include-architecture \
+            --include-examples \
+            --output="release-context-$VERSION.md"
+          
+          # Add release-specific metadata
+          cat >> "release-context-$VERSION.md" << EOF
+          
+          ---
+          
+          ## Release Information
+          
+          - **Release Tag**: $RELEASE_TAG
+          - **Version**: $VERSION
+          - **Generated**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")
+          - **Repository**: ${{ github.repository }}
+          - **Commit SHA**: ${{ github.sha }}
+          - **Workflow Run**: [${{ github.run_id }}](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})
+          
+          ## Context Metrics
+          
+          - **Patterns**: ${{ steps.snapshot.outputs.pattern-count }}
+          - **Snapshot Size**: ${{ steps.snapshot.outputs.size }}
+          
+          ## Usage
+          
+          To restore this context snapshot in your project:
+          
+          \`\`\`bash
+          devai snapshot restore --version=$VERSION
+          \`\`\`
+          
+          Or download directly:
+          
+          \`\`\`bash
+          curl -L "https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/devai-snapshot-$VERSION.json" -o .devai/snapshot.json
+          devai snapshot load .devai/snapshot.json
+          \`\`\`
+          EOF
+          
+          echo "✅ Release documentation generated"
+          
+      - name: Create Context Archive
+        run: |
+          VERSION="${{ steps.release-info.outputs.version }}"
+          
+          echo "📦 Creating context archive..."
+          
+          # Create comprehensive release archive
+          mkdir -p release-artifacts
+          
+          # Copy all context files
+          cp -r .devai/snapshots/ release-artifacts/
+          cp .devai/release-context.json release-artifacts/
+          cp .devai/release-patterns.json release-artifacts/
+          cp .devai/architecture-snapshot.json release-artifacts/
+          cp "release-context-$VERSION.md" release-artifacts/
+          
+          # Create tarball
+          tar -czf "devai-context-$VERSION.tar.gz" -C release-artifacts .
+          
+          echo "✅ Context archive created: devai-context-$VERSION.tar.gz"
+          
+      - name: Upload Release Artifacts
+        uses: actions/upload-artifact@v3
+        with:
+          name: devai-release-context-${{ steps.release-info.outputs.version }}
+          path: |
+            release-artifacts/
+            devai-context-${{ steps.release-info.outputs.version }}.tar.gz
+          retention-days: 365  # Keep release artifacts for a year
+          
+      - name: Attach to GitHub Release
+        if: github.event.release.id
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            
+            const version = '${{ steps.release-info.outputs.version }}';
+            const releaseId = ${{ github.event.release.id }};
+            
+            // Upload snapshot file
+            const snapshotPath = `.devai/snapshots/devai-snapshot-${version}.json`;
+            if (fs.existsSync(snapshotPath)) {
+              const snapshotData = fs.readFileSync(snapshotPath);
+              
+              await github.rest.repos.uploadReleaseAsset({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                release_id: releaseId,
+                name: `devai-snapshot-${version}.json`,
+                data: snapshotData,
+                headers: {
+                  'content-type': 'application/json',
+                  'content-length': snapshotData.length
+                }
+              });
+            }
+            
+            // Upload context archive
+            const archivePath = `devai-context-${version}.tar.gz`;
+            if (fs.existsSync(archivePath)) {
+              const archiveData = fs.readFileSync(archivePath);
+              
+              await github.rest.repos.uploadReleaseAsset({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                release_id: releaseId,
+                name: `devai-context-${version}.tar.gz`,
+                data: archiveData,
+                headers: {
+                  'content-type': 'application/gzip',
+                  'content-length': archiveData.length
+                }
+              });
+            }
+            
+            // Upload documentation
+            const docsPath = `release-context-${version}.md`;
+            if (fs.existsSync(docsPath)) {
+              const docsData = fs.readFileSync(docsPath);
+              
+              await github.rest.repos.uploadReleaseAsset({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                release_id: releaseId,
+                name: `DevAI-Context-Documentation-${version}.md`,
+                data: docsData,
+                headers: {
+                  'content-type': 'text/markdown',
+                  'content-length': docsData.length
+                }
+              });
+            }
+            
+            console.log('✅ Release artifacts uploaded successfully');
+
+  marketplace-update:
+    name: Update Context Marketplace
+    runs-on: ubuntu-latest
+    needs: release-context-snapshot
+    if: github.event.inputs.update_marketplace == 'true' || github.event_name == 'release'
+    timeout-minutes: 10
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          
+      - name: Install DevAI CLI
+        run: npm install -g devai@${{ env.DEVAI_VERSION }}
+        
+      - name: Download Release Context
+        uses: actions/download-artifact@v3
+        with:
+          name: devai-release-context-${{ needs.release-context-snapshot.outputs.snapshot-version }}
+          path: release-context/
+          
+      - name: Publish to Context Marketplace
+        env:
+          DEVAI_API_KEY: ${{ secrets.DEVAI_API_KEY }}
+          DEVAI_MARKETPLACE_TOKEN: ${{ secrets.DEVAI_MARKETPLACE_TOKEN }}
+        run: |
+          VERSION="${{ needs.release-context-snapshot.outputs.snapshot-version }}"
+          
+          echo "🏪 Publishing patterns to DevAI Context Marketplace..."
+          
+          if [ -z "$DEVAI_MARKETPLACE_TOKEN" ]; then
+            echo "⚠️ DEVAI_MARKETPLACE_TOKEN not configured, skipping marketplace update"
+            exit 0
+          fi
+          
+          # Publish patterns to marketplace
+          devai marketplace publish \
+            --version="$VERSION" \
+            --patterns="release-context/release-patterns.json" \
+            --snapshot="release-context/devai-snapshot-$VERSION.json" \
+            --description="Context patterns from ${{ github.repository }} v$VERSION" \
+            --tags="release,${{ github.repository }}" \
+            --public
+          
+          echo "✅ Patterns published to marketplace"
+
+  context-diff-analysis:
+    name: Analyze Context Changes Since Last Release
+    runs-on: ubuntu-latest
+    needs: release-context-snapshot
+    timeout-minutes: 10
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          
+      - name: Install DevAI CLI
+        run: npm install -g devai@${{ env.DEVAI_VERSION }}
+        
+      - name: Find Previous Release
+        id: prev-release
+        run: |
+          # Get previous release tag
+          CURRENT_TAG="${{ needs.release-context-snapshot.outputs.snapshot-version }}"
+          
+          # Find previous tag
+          PREV_TAG=$(git tag --sort=-version:refname | grep -A1 "^v${CURRENT_TAG}$" | tail -n1)
+          
+          if [ -z "$PREV_TAG" ] || [ "$PREV_TAG" = "v${CURRENT_TAG}" ]; then
+            # If no previous tag, use first commit
+            PREV_TAG=$(git rev-list --max-parents=0 HEAD)
+          fi
+          
+          echo "previous-tag=$PREV_TAG" >> $GITHUB_OUTPUT
+          echo "🏷️ Comparing against previous release: $PREV_TAG"
+          
+      - name: Analyze Context Evolution
+        run: |
+          CURRENT_VERSION="${{ needs.release-context-snapshot.outputs.snapshot-version }}"
+          PREV_TAG="${{ steps.prev-release.outputs.previous-tag }}"
+          
+          echo "🔄 Analyzing context evolution from $PREV_TAG to v$CURRENT_VERSION..."
+          
+          # Checkout previous version to analyze its context
+          git worktree add ../prev-version "$PREV_TAG"
+          cd ../prev-version
+          
+          # Generate context for previous version
+          if command -v devai >/dev/null; then
+            devai scan --output=prev-context.json || echo "Could not generate previous context"
+          fi
+          
+          cd "$GITHUB_WORKSPACE"
+          
+          # Compare contexts if previous exists
+          if [ -f ../prev-version/prev-context.json ]; then
+            devai diff \
+              --old=../prev-version/prev-context.json \
+              --new=release-context/release-context.json \
+              --output=context-evolution.json
+            
+            # Generate evolution report
+            devai evolution-report \
+              --diff=context-evolution.json \
+              --output=context-evolution-report.md
+          else
+            echo "📝 No previous context available - this appears to be the first release with DevAI context"
+            cat > context-evolution-report.md << EOF
+          # DevAI Context Evolution Report
+          
+          ## First Release with DevAI Context
+          
+          This appears to be the first release that includes DevAI context analysis.
+          
+          ### Baseline Metrics
+          - **Patterns Detected**: ${{ needs.release-context-snapshot.outputs.pattern-count }}
+          - **Snapshot Size**: ${{ needs.release-context-snapshot.outputs.size }}
+          
+          Future releases will include detailed evolution analysis comparing against this baseline.
+          EOF
+          fi
+          
+          # Clean up worktree
+          git worktree remove ../prev-version
+          
+      - name: Upload Evolution Analysis
+        uses: actions/upload-artifact@v3
+        with:
+          name: context-evolution-analysis
+          path: |
+            context-evolution.json
+            context-evolution-report.md
+          retention-days: 90
+
+  notify-release-completion:
+    name: Notify Release Context Completion
+    runs-on: ubuntu-latest
+    needs: [release-context-snapshot, marketplace-update, context-diff-analysis]
+    if: always()
+    timeout-minutes: 5
+    
+    steps:
+      - name: Create Release Summary Comment
+        if: github.event.release.id
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const version = '${{ needs.release-context-snapshot.outputs.snapshot-version }}';
+            const patternCount = '${{ needs.release-context-snapshot.outputs.pattern-count }}';
+            const snapshotSize = '${{ needs.release-context-snapshot.outputs.size }}';
+            
+            const marketplaceStatus = '${{ needs.marketplace-update.result }}' === 'success' ? '✅ Published' : '❌ Failed';
+            const evolutionStatus = '${{ needs.context-diff-analysis.result }}' === 'success' ? '✅ Analyzed' : '❌ Failed';
+            
+            const comment = `## 🧠 DevAI Context Release Summary
+            
+            DevAI has successfully processed the context for this release:
+            
+            ### 📊 Context Metrics
+            - **Version**: v${version}
+            - **Patterns**: ${patternCount}
+            - **Snapshot Size**: ${snapshotSize}
+            
+            ### 🔄 Processing Status
+            - **Context Snapshot**: ✅ Created
+            - **Marketplace Update**: ${marketplaceStatus}
+            - **Evolution Analysis**: ${evolutionStatus}
+            
+            ### 📁 Release Assets
+            - \`devai-snapshot-${version}.json\` - Context snapshot for restoration
+            - \`devai-context-${version}.tar.gz\` - Complete context archive
+            - \`DevAI-Context-Documentation-${version}.md\` - Comprehensive documentation
+            
+            ### 🚀 Usage
+            
+            Restore this context in any project:
+            \`\`\`bash
+            devai snapshot restore --version=${version}
+            \`\`\`
+            
+            ---
+            🤖 *Automated by DevAI Release Context Management*`;
+            
+            github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: ${{ github.event.release.id }},
+              body: comment
+            });
+            
+      - name: Update Release Badge
+        env:
+          DEVAI_API_KEY: ${{ secrets.DEVAI_API_KEY }}
+        run: |
+          VERSION="${{ needs.release-context-snapshot.outputs.snapshot-version }}"
+          
+          # Update release status badge
+          devai badge update \
+            --type=release \
+            --version="$VERSION" \
+            --status=success \
+            --message="Context snapshot created" || true

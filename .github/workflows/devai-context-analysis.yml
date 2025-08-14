@@ -1,0 +1,416 @@
+name: DevAI Context Analysis
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    # Run daily at 2 AM UTC to keep context fresh
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      full_analysis:
+        description: 'Run full context analysis'
+        required: false
+        default: 'false'
+        type: boolean
+      sync_team_context:
+        description: 'Synchronize team context'
+        required: false
+        default: 'false'
+        type: boolean
+
+env:
+  NODE_VERSION: '18'
+  DEVAI_VERSION: 'latest'
+
+jobs:
+  context-analysis:
+    name: Analyze Project Context
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    
+    outputs:
+      context-changed: ${{ steps.analysis.outputs.context-changed }}
+      pattern-count: ${{ steps.analysis.outputs.pattern-count }}
+      rule-count: ${{ steps.analysis.outputs.rule-count }}
+      health-score: ${{ steps.analysis.outputs.health-score }}
+      
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for better analysis
+          
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          
+      - name: Install DevAI CLI
+        run: |
+          npm install -g devai@${{ env.DEVAI_VERSION }}
+          devai --version
+          
+      - name: Cache DevAI Context
+        uses: actions/cache@v3
+        with:
+          path: |
+            .devai/
+            !.devai/logs/
+            !.devai/temp/
+          key: devai-context-${{ runner.os }}-${{ hashFiles('package.json', 'src/**/*', 'lib/**/*') }}
+          restore-keys: |
+            devai-context-${{ runner.os }}-
+            
+      - name: Initialize DevAI Context
+        id: init
+        run: |
+          echo "🚀 Initializing DevAI context analysis..."
+          devai init --verbose
+          
+          # Set outputs for conditional steps
+          if [ -f .devai/context.json ]; then
+            echo "context-exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "context-exists=false" >> $GITHUB_OUTPUT
+          fi
+          
+      - name: Run Context Analysis
+        id: analysis
+        run: |
+          echo "🔍 Running comprehensive context analysis..."
+          
+          # Determine analysis type
+          ANALYSIS_TYPE="incremental"
+          if [ "${{ github.event.inputs.full_analysis }}" = "true" ] || [ "${{ github.event_name }}" = "schedule" ]; then
+            ANALYSIS_TYPE="full"
+          fi
+          
+          echo "Analysis type: $ANALYSIS_TYPE"
+          
+          # Run DevAI analysis
+          devai scan --type=$ANALYSIS_TYPE --format=json --output=.devai/analysis-result.json
+          
+          # Extract metrics from analysis
+          PATTERN_COUNT=$(jq -r '.patterns | length // 0' .devai/analysis-result.json)
+          RULE_COUNT=$(jq -r '.rules | length // 0' .devai/analysis-result.json)
+          HEALTH_SCORE=$(jq -r '.health.overall // 0' .devai/analysis-result.json)
+          
+          # Check if context changed significantly
+          CONTEXT_CHANGED="false"
+          if [ -f .devai/previous-analysis.json ]; then
+            PREV_PATTERNS=$(jq -r '.patterns | length // 0' .devai/previous-analysis.json)
+            PATTERN_DIFF=$((PATTERN_COUNT - PREV_PATTERNS))
+            if [ ${PATTERN_DIFF#-} -gt 2 ]; then  # More than 2 patterns changed
+              CONTEXT_CHANGED="true"
+            fi
+          else
+            CONTEXT_CHANGED="true"  # First run always counts as changed
+          fi
+          
+          # Set outputs
+          echo "context-changed=$CONTEXT_CHANGED" >> $GITHUB_OUTPUT
+          echo "pattern-count=$PATTERN_COUNT" >> $GITHUB_OUTPUT
+          echo "rule-count=$RULE_COUNT" >> $GITHUB_OUTPUT
+          echo "health-score=$HEALTH_SCORE" >> $GITHUB_OUTPUT
+          
+          # Save current analysis as previous for next run
+          cp .devai/analysis-result.json .devai/previous-analysis.json
+          
+          echo "📊 Analysis complete:"
+          echo "  Patterns: $PATTERN_COUNT"
+          echo "  Rules: $RULE_COUNT"
+          echo "  Health Score: $HEALTH_SCORE%"
+          echo "  Context Changed: $CONTEXT_CHANGED"
+          
+      - name: Generate Context Report
+        run: |
+          echo "📋 Generating context report..."
+          devai report --format=markdown --output=devai-context-report.md
+          
+          # Add GitHub-specific metadata
+          cat >> devai-context-report.md << EOF
+          
+          ## CI/CD Information
+          - **Workflow**: ${{ github.workflow }}
+          - **Run ID**: ${{ github.run_id }}
+          - **Commit**: ${{ github.sha }}
+          - **Branch**: ${{ github.ref_name }}
+          - **Triggered by**: ${{ github.event_name }}
+          - **Analysis Time**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")
+          EOF
+          
+      - name: Upload Context Artifacts
+        uses: actions/upload-artifact@v3
+        with:
+          name: devai-context-analysis
+          path: |
+            .devai/analysis-result.json
+            .devai/context.json
+            devai-context-report.md
+            .devai/patterns/
+            .devai/rules/
+          retention-days: 30
+          
+      - name: Comment on PR (if applicable)
+        if: github.event_name == 'pull_request' && steps.analysis.outputs.context-changed == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            
+            // Read the analysis results
+            const analysisData = JSON.parse(fs.readFileSync('.devai/analysis-result.json', 'utf8'));
+            const patternCount = ${{ steps.analysis.outputs.pattern-count }};
+            const ruleCount = ${{ steps.analysis.outputs.rule-count }};
+            const healthScore = ${{ steps.analysis.outputs.health-score }};
+            
+            // Generate status emoji based on health score
+            const healthEmoji = healthScore >= 90 ? '🟢' : healthScore >= 70 ? '🟡' : '🔴';
+            
+            const comment = `## 🧠 DevAI Context Analysis
+            
+            Your PR introduces changes that affect the project's AI context patterns:
+            
+            ### 📊 Analysis Results
+            - **Patterns Detected**: ${patternCount}
+            - **Rules Generated**: ${ruleCount}
+            - **Health Score**: ${healthEmoji} ${healthScore}%
+            
+            ### 🔍 Key Changes
+            ${analysisData.changes ? analysisData.changes.map(change => `- ${change}`).join('\n') : 'No specific changes detected'}
+            
+            ### 📈 Impact Assessment
+            ${healthScore >= 90 
+              ? '✅ Excellent! Your changes improve or maintain high code consistency.' 
+              : healthScore >= 70 
+              ? '⚠️ Good, but consider reviewing patterns for better consistency.'
+              : '❌ Significant pattern changes detected. Please review for consistency.'}
+            
+            <details>
+            <summary>📋 View Detailed Report</summary>
+            
+            ${fs.readFileSync('devai-context-report.md', 'utf8')}
+            </details>
+            
+            ---
+            🤖 *Analysis performed by [DevAI Context Manager](https://github.com/your-org/devai)*
+            `;
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+
+  team-context-sync:
+    name: Synchronize Team Context
+    runs-on: ubuntu-latest
+    needs: context-analysis
+    if: github.event.inputs.sync_team_context == 'true' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    timeout-minutes: 10
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          
+      - name: Install DevAI CLI
+        run: npm install -g devai@${{ env.DEVAI_VERSION }}
+        
+      - name: Download Context Analysis
+        uses: actions/download-artifact@v3
+        with:
+          name: devai-context-analysis
+          path: .devai/
+          
+      - name: Sync Team Context
+        env:
+          DEVAI_TEAM_ID: ${{ secrets.DEVAI_TEAM_ID }}
+          DEVAI_API_KEY: ${{ secrets.DEVAI_API_KEY }}
+        run: |
+          if [ -z "$DEVAI_TEAM_ID" ]; then
+            echo "⚠️ DEVAI_TEAM_ID not configured, skipping team sync"
+            exit 0
+          fi
+          
+          echo "🔄 Syncing team context..."
+          devai team sync --team-id="$DEVAI_TEAM_ID" --verbose
+          
+          echo "✅ Team context synchronized successfully"
+
+  pattern-validation:
+    name: Validate Pattern Consistency
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 8
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          
+      - name: Install DevAI CLI
+        run: npm install -g devai@${{ env.DEVAI_VERSION }}
+        
+      - name: Validate PR Against Team Patterns
+        id: validation
+        run: |
+          echo "🔍 Validating PR changes against team patterns..."
+          
+          # Get changed files in this PR
+          git fetch origin ${{ github.base_ref }}:${{ github.base_ref }}
+          CHANGED_FILES=$(git diff --name-only origin/${{ github.base_ref }}..HEAD)
+          
+          echo "Changed files:"
+          echo "$CHANGED_FILES"
+          
+          # Run pattern validation on changed files
+          devai validate --files="$CHANGED_FILES" --format=json --output=validation-result.json
+          
+          VALIDATION_SCORE=$(jq -r '.overallScore // 0' validation-result.json)
+          VIOLATIONS=$(jq -r '.violations | length // 0' validation-result.json)
+          
+          echo "validation-score=$VALIDATION_SCORE" >> $GITHUB_OUTPUT
+          echo "violations-count=$VIOLATIONS" >> $GITHUB_OUTPUT
+          
+          echo "📊 Validation Results:"
+          echo "  Score: $VALIDATION_SCORE%"
+          echo "  Violations: $VIOLATIONS"
+          
+      - name: Create Validation Status Check
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const validationScore = ${{ steps.validation.outputs.validation-score }};
+            const violationsCount = ${{ steps.validation.outputs.violations-count }};
+            
+            const state = validationScore >= 80 ? 'success' : validationScore >= 60 ? 'pending' : 'failure';
+            const description = violationsCount > 0 
+              ? `${violationsCount} pattern violations found (Score: ${validationScore}%)`
+              : `All patterns validated successfully (Score: ${validationScore}%)`;
+            
+            github.rest.repos.createCommitStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              sha: context.sha,
+              state: state,
+              target_url: `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+              description: description,
+              context: 'DevAI Pattern Validation'
+            });
+            
+      - name: Upload Validation Results
+        uses: actions/upload-artifact@v3
+        with:
+          name: pattern-validation-results
+          path: validation-result.json
+          retention-days: 30
+
+  security-context-scan:
+    name: Security Context Analysis
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    timeout-minutes: 10
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          
+      - name: Install DevAI CLI
+        run: npm install -g devai@${{ env.DEVAI_VERSION }}
+        
+      - name: Run Security Context Scan
+        run: |
+          echo "🔒 Running security context analysis..."
+          devai security-scan --format=json --output=security-analysis.json
+          
+          # Check for security issues in context
+          SECURITY_ISSUES=$(jq -r '.issues | length // 0' security-analysis.json)
+          HIGH_SEVERITY=$(jq -r '.issues | map(select(.severity == "high")) | length // 0' security-analysis.json)
+          
+          echo "🛡️ Security Analysis Results:"
+          echo "  Total Issues: $SECURITY_ISSUES"
+          echo "  High Severity: $HIGH_SEVERITY"
+          
+          if [ "$HIGH_SEVERITY" -gt 0 ]; then
+            echo "❌ High severity security issues found in context patterns!"
+            jq -r '.issues[] | select(.severity == "high") | "  - \(.message)"' security-analysis.json
+            exit 1
+          fi
+          
+      - name: Upload Security Results
+        uses: actions/upload-artifact@v3
+        if: always()
+        with:
+          name: security-context-analysis
+          path: security-analysis.json
+          retention-days: 90
+
+  performance-impact:
+    name: Analyze Performance Impact
+    runs-on: ubuntu-latest
+    needs: context-analysis
+    if: github.event_name == 'pull_request' && needs.context-analysis.outputs.context-changed == 'true'
+    timeout-minutes: 12
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          
+      - name: Install DevAI CLI
+        run: npm install -g devai@${{ env.DEVAI_VERSION }}
+        
+      - name: Analyze Performance Impact
+        run: |
+          echo "⚡ Analyzing performance impact of context changes..."
+          
+          # Analyze context size and complexity impact
+          devai performance-analysis --format=json --output=performance-impact.json
+          
+          CONTEXT_SIZE=$(jq -r '.contextSize // 0' performance-impact.json)
+          PROCESSING_TIME=$(jq -r '.processingTime // 0' performance-impact.json)
+          MEMORY_USAGE=$(jq -r '.memoryUsage // 0' performance-impact.json)
+          
+          echo "📊 Performance Metrics:"
+          echo "  Context Size: ${CONTEXT_SIZE}KB"
+          echo "  Processing Time: ${PROCESSING_TIME}ms"
+          echo "  Memory Usage: ${MEMORY_USAGE}MB"
+          
+          # Set performance warnings
+          if [ "$CONTEXT_SIZE" -gt 1024 ]; then
+            echo "⚠️ Context size exceeds 1MB - consider optimization"
+          fi
+          
+          if [ "$PROCESSING_TIME" -gt 5000 ]; then
+            echo "⚠️ Processing time exceeds 5 seconds - performance impact possible"
+          fi
+          
+      - name: Upload Performance Analysis
+        uses: actions/upload-artifact@v3
+        with:
+          name: performance-impact-analysis
+          path: performance-impact.json
+          retention-days: 30

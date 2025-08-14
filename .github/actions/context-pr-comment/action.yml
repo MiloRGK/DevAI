@@ -1,0 +1,341 @@
+name: 'DevAI Context PR Comment'
+description: 'Create intelligent PR comments with DevAI context analysis results'
+author: 'DevAI Team'
+
+branding:
+  icon: 'message-circle'
+  color: 'blue'
+
+inputs:
+  github-token:
+    description: 'GitHub token for commenting'
+    required: false
+    default: ${{ github.token }}
+    
+  analysis-file:
+    description: 'Path to DevAI analysis results JSON file'
+    required: true
+    
+  comment-mode:
+    description: 'Comment behavior: create, update, or replace'
+    required: false
+    default: 'update'
+    
+  include-details:
+    description: 'Include detailed analysis in comment'
+    required: false
+    default: 'true'
+    
+  health-threshold:
+    description: 'Health score threshold for warnings (0-100)'
+    required: false
+    default: '70'
+    
+  max-patterns:
+    description: 'Maximum number of patterns to show in comment'
+    required: false
+    default: '10'
+    
+  show-suggestions:
+    description: 'Show improvement suggestions in comment'
+    required: false
+    default: 'true'
+    
+  custom-template:
+    description: 'Path to custom comment template file'
+    required: false
+    default: ''
+
+outputs:
+  comment-id:
+    description: 'ID of the created or updated comment'
+    value: ${{ steps.comment.outputs.comment-id }}
+    
+  comment-url:
+    description: 'URL of the created or updated comment'
+    value: ${{ steps.comment.outputs.comment-url }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Validate Inputs
+      shell: bash
+      run: |
+        echo "🔍 Validating inputs..."
+        
+        if [ ! -f "${{ inputs.analysis-file }}" ]; then
+          echo "❌ Analysis file not found: ${{ inputs.analysis-file }}"
+          exit 1
+        fi
+        
+        # Validate JSON format
+        if ! jq . "${{ inputs.analysis-file }}" >/dev/null 2>&1; then
+          echo "❌ Invalid JSON format in analysis file"
+          exit 1
+        fi
+        
+        echo "✅ Inputs validated successfully"
+        
+    - name: Parse Analysis Results
+      id: parse
+      shell: bash
+      run: |
+        echo "📊 Parsing DevAI analysis results..."
+        
+        ANALYSIS_FILE="${{ inputs.analysis-file }}"
+        
+        # Extract key metrics
+        PATTERN_COUNT=$(jq -r '.patterns | length // 0' "$ANALYSIS_FILE")
+        RULE_COUNT=$(jq -r '.rules | length // 0' "$ANALYSIS_FILE")
+        HEALTH_SCORE=$(jq -r '.health.overall // 0' "$ANALYSIS_FILE")
+        
+        # Extract changes
+        ADDED_PATTERNS=$(jq -r '.changes.added | length // 0' "$ANALYSIS_FILE")
+        MODIFIED_PATTERNS=$(jq -r '.changes.modified | length // 0' "$ANALYSIS_FILE")
+        REMOVED_PATTERNS=$(jq -r '.changes.removed | length // 0' "$ANALYSIS_FILE")
+        
+        # Determine status based on health score
+        THRESHOLD=${{ inputs.health-threshold }}
+        if [ "$HEALTH_SCORE" -ge 90 ]; then
+          STATUS="excellent"
+          STATUS_EMOJI="🟢"
+          STATUS_TEXT="Excellent"
+        elif [ "$HEALTH_SCORE" -ge "$THRESHOLD" ]; then
+          STATUS="good"
+          STATUS_EMOJI="🟡"
+          STATUS_TEXT="Good"
+        else
+          STATUS="needs-attention"
+          STATUS_EMOJI="🔴"
+          STATUS_TEXT="Needs Attention"
+        fi
+        
+        # Set outputs
+        echo "pattern-count=$PATTERN_COUNT" >> $GITHUB_OUTPUT
+        echo "rule-count=$RULE_COUNT" >> $GITHUB_OUTPUT
+        echo "health-score=$HEALTH_SCORE" >> $GITHUB_OUTPUT
+        echo "added-patterns=$ADDED_PATTERNS" >> $GITHUB_OUTPUT
+        echo "modified-patterns=$MODIFIED_PATTERNS" >> $GITHUB_OUTPUT
+        echo "removed-patterns=$REMOVED_PATTERNS" >> $GITHUB_OUTPUT
+        echo "status=$STATUS" >> $GITHUB_OUTPUT
+        echo "status-emoji=$STATUS_EMOJI" >> $GITHUB_OUTPUT
+        echo "status-text=$STATUS_TEXT" >> $GITHUB_OUTPUT
+        
+        echo "📋 Analysis Summary:"
+        echo "  Patterns: $PATTERN_COUNT"
+        echo "  Rules: $RULE_COUNT"
+        echo "  Health Score: $HEALTH_SCORE%"
+        echo "  Status: $STATUS_TEXT"
+        
+    - name: Generate Pattern Summary
+      id: patterns
+      if: inputs.include-details == 'true'
+      shell: bash
+      run: |
+        echo "🧩 Generating pattern summary..."
+        
+        ANALYSIS_FILE="${{ inputs.analysis-file }}"
+        MAX_PATTERNS=${{ inputs.max-patterns }}
+        
+        # Extract top patterns by confidence
+        TOP_PATTERNS=$(jq -r --argjson max "$MAX_PATTERNS" '
+          .patterns 
+          | sort_by(.confidence) 
+          | reverse 
+          | .[:$max] 
+          | map("- **\(.name)** (\(.confidence * 100 | floor)% confidence): \(.description)")
+          | join("\n")
+        ' "$ANALYSIS_FILE")
+        
+        # Handle empty or missing patterns
+        if [ -z "$TOP_PATTERNS" ] || [ "$TOP_PATTERNS" = "null" ]; then
+          TOP_PATTERNS="No patterns detected in this analysis."
+        fi
+        
+        echo "patterns<<EOF" >> $GITHUB_OUTPUT
+        echo "$TOP_PATTERNS" >> $GITHUB_OUTPUT
+        echo "EOF" >> $GITHUB_OUTPUT
+        
+    - name: Generate Suggestions
+      id: suggestions
+      if: inputs.show-suggestions == 'true'
+      shell: bash
+      run: |
+        echo "💡 Generating improvement suggestions..."
+        
+        ANALYSIS_FILE="${{ inputs.analysis-file }}"
+        HEALTH_SCORE=${{ steps.parse.outputs.health-score }}
+        THRESHOLD=${{ inputs.health-threshold }}
+        
+        # Generate suggestions based on analysis
+        SUGGESTIONS=""
+        
+        if [ "$HEALTH_SCORE" -lt "$THRESHOLD" ]; then
+          # Extract specific suggestions from analysis
+          ANALYSIS_SUGGESTIONS=$(jq -r '.suggestions[]? | "- \(.)"' "$ANALYSIS_FILE" 2>/dev/null || echo "")
+          
+          if [ -n "$ANALYSIS_SUGGESTIONS" ]; then
+            SUGGESTIONS="$ANALYSIS_SUGGESTIONS"
+          else
+            # Generate generic suggestions based on health score
+            SUGGESTIONS="- Consider reviewing code patterns for consistency
+        - Ensure error handling follows project conventions
+        - Validate naming conventions across the codebase
+        - Review architectural patterns for alignment"
+          fi
+        else
+          SUGGESTIONS="- Great job maintaining high code consistency!
+        - Continue following the established patterns
+        - Consider documenting successful patterns for the team"
+        fi
+        
+        echo "suggestions<<EOF" >> $GITHUB_OUTPUT
+        echo "$SUGGESTIONS" >> $GITHUB_OUTPUT
+        echo "EOF" >> $GITHUB_OUTPUT
+        
+    - name: Load Custom Template
+      id: template
+      if: inputs.custom-template != ''
+      shell: bash
+      run: |
+        echo "📄 Loading custom comment template..."
+        
+        TEMPLATE_FILE="${{ inputs.custom-template }}"
+        
+        if [ -f "$TEMPLATE_FILE" ]; then
+          TEMPLATE_CONTENT=$(cat "$TEMPLATE_FILE")
+          echo "template<<EOF" >> $GITHUB_OUTPUT
+          echo "$TEMPLATE_CONTENT" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+          echo "✅ Custom template loaded"
+        else
+          echo "❌ Custom template file not found: $TEMPLATE_FILE"
+          exit 1
+        fi
+        
+    - name: Generate Comment Body
+      id: comment-body
+      shell: bash
+      run: |
+        echo "✍️ Generating comment body..."
+        
+        # Use custom template if provided, otherwise use default
+        if [ -n "${{ steps.template.outputs.template }}" ]; then
+          TEMPLATE="${{ steps.template.outputs.template }}"
+          
+          # Replace template variables
+          COMMENT_BODY=$(echo "$TEMPLATE" | \
+            sed "s/{{STATUS_EMOJI}}/${{ steps.parse.outputs.status-emoji }}/g" | \
+            sed "s/{{STATUS_TEXT}}/${{ steps.parse.outputs.status-text }}/g" | \
+            sed "s/{{HEALTH_SCORE}}/${{ steps.parse.outputs.health-score }}/g" | \
+            sed "s/{{PATTERN_COUNT}}/${{ steps.parse.outputs.pattern-count }}/g" | \
+            sed "s/{{RULE_COUNT}}/${{ steps.parse.outputs.rule-count }}/g")
+        else
+          # Generate default comment
+          COMMENT_BODY="## ${{ steps.parse.outputs.status-emoji }} DevAI Context Analysis
+        
+        Your PR has been analyzed for AI context patterns and coding consistency.
+        
+        ### 📊 Analysis Results
+        - **Health Score**: ${{ steps.parse.outputs.status-emoji }} ${{ steps.parse.outputs.health-score }}%
+        - **Patterns Detected**: ${{ steps.parse.outputs.pattern-count }}
+        - **Rules Applied**: ${{ steps.parse.outputs.rule-count }}
+        
+        ### 🔄 Changes Summary
+        - **Added Patterns**: ${{ steps.parse.outputs.added-patterns }}
+        - **Modified Patterns**: ${{ steps.parse.outputs.modified-patterns }}
+        - **Removed Patterns**: ${{ steps.parse.outputs.removed-patterns }}"
+        
+          # Add pattern details if enabled
+          if [ "${{ inputs.include-details }}" = "true" ]; then
+            COMMENT_BODY="$COMMENT_BODY
+        
+        ### 🧩 Top Patterns Detected
+        ${{ steps.patterns.outputs.patterns }}"
+          fi
+          
+          # Add suggestions if enabled
+          if [ "${{ inputs.show-suggestions }}" = "true" ]; then
+            COMMENT_BODY="$COMMENT_BODY
+        
+        ### 💡 Recommendations
+        ${{ steps.suggestions.outputs.suggestions }}"
+          fi
+          
+          # Add footer
+          COMMENT_BODY="$COMMENT_BODY
+        
+        <details>
+        <summary>🔍 View Detailed Analysis</summary>
+        
+        \`\`\`json
+        $(cat ${{ inputs.analysis-file }} | jq -r tostring)
+        \`\`\`
+        </details>
+        
+        ---
+        🤖 *Analysis performed by [DevAI Context Manager](https://github.com/your-org/devai) • [View Workflow](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})*"
+        fi
+        
+        echo "comment-body<<EOF" >> $GITHUB_OUTPUT
+        echo "$COMMENT_BODY" >> $GITHUB_OUTPUT
+        echo "EOF" >> $GITHUB_OUTPUT
+        
+    - name: Create or Update Comment
+      id: comment
+      uses: actions/github-script@v7
+      with:
+        github-token: ${{ inputs.github-token }}
+        script: |
+          const commentBody = `${{ steps.comment-body.outputs.comment-body }}`;
+          const mode = '${{ inputs.comment-mode }}';
+          
+          // Look for existing DevAI comment
+          const comments = await github.rest.issues.listComments({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            issue_number: context.issue.number,
+          });
+          
+          const existingComment = comments.data.find(comment => 
+            comment.body.includes('DevAI Context Analysis') && 
+            comment.user.type === 'Bot'
+          );
+          
+          let result;
+          
+          if (existingComment && (mode === 'update' || mode === 'replace')) {
+            // Update existing comment
+            result = await github.rest.issues.updateComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: existingComment.id,
+              body: commentBody
+            });
+            
+            console.log(`Updated existing comment: ${result.data.html_url}`);
+          } else {
+            // Create new comment
+            result = await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: commentBody
+            });
+            
+            console.log(`Created new comment: ${result.data.html_url}`);
+          }
+          
+          core.setOutput('comment-id', result.data.id);
+          core.setOutput('comment-url', result.data.html_url);
+          
+          return result.data;
+          
+    - name: Summary
+      shell: bash
+      run: |
+        echo "✅ DevAI Context PR Comment completed successfully!"
+        echo "📝 Comment URL: ${{ steps.comment.outputs.comment-url }}"
+        echo "🆔 Comment ID: ${{ steps.comment.outputs.comment-id }}"
+        echo "📊 Health Score: ${{ steps.parse.outputs.health-score }}%"
+        echo "🎯 Status: ${{ steps.parse.outputs.status-text }}"

@@ -1,0 +1,69 @@
+{
+  "name": "@devai/claude-code-guard",
+  "version": "1.0.0",
+  "description": "Active context enforcement for Claude Code - ensures AI responses follow project guidelines",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "demo": "node demo.js",
+    "test": "node --test test/*.test.js",
+    "lint": "eslint *.js",
+    "validate": "node -c *.js"
+  },
+  "keywords": [
+    "devai",
+    "claude-code",
+    "ai-context",
+    "code-quality",
+    "response-validation",
+    "context-enforcement",
+    "ai-tools",
+    "development-workflow"
+  ],
+  "author": "DevAI Team",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "glob": "^10.3.0",
+    "ignore": "^5.3.0"
+  },
+  "devDependencies": {
+    "eslint": "^8.55.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/devai-team/devai-context-manager",
+    "directory": "claude-code-integration"
+  },
+  "files": [
+    "index.js",
+    "devai-guard.js", 
+    "claude-integration.js",
+    "response-validator.js",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "import": "./index.js"
+    },
+    "./guard": {
+      "import": "./devai-guard.js"
+    },
+    "./integration": {
+      "import": "./claude-integration.js"  
+    },
+    "./validator": {
+      "import": "./response-validator.js"
+    }
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/devai-team"
+  },
+  "homepage": "https://devai-context-manager.dev/claude-code",
+  "bugs": {
+    "url": "https://github.com/devai-team/devai-context-manager/issues"
+  }
+}

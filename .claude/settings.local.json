@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:gigamind.dev)",
+      "mcp__sequential-thinking__sequentialthinking",
+      "mcp__desktop-commander__write_file",
+      "mcp__desktop-commander__create_directory",
+      "Bash(node:*)",
+      "mcp__desktop-commander__edit_block",
+      "Bash(npm install)",
+      "Bash(taskkill:*)",
+      "Bash(del quick-test.js focused-test.js)",
+      "Bash(rm:*)",
+      "Bash(chmod:*)",
+      "mcp__desktop-commander__start_process",
+      "mcp__desktop-commander__read_process_output",
+      "mcp__desktop-commander__move_file",
+      "mcp__desktop-commander__list_sessions",
+      "mcp__desktop-commander__force_terminate",
+      "mcp__desktop-commander__list_processes",
+      "mcp__desktop-commander__kill_process",
+      "mcp__desktop-commander__list_directory",
+      "mcp__desktop-commander__read_file",
+      "mcp__desktop-commander__search_code",
+      "Bash(copy:*)",
+      "mcp__desktop-commander__search_files"
+    ],
+    "deny": [],
+    "ask": [],
+    "defaultMode": "acceptEdits",
+    "additionalDirectories": [
+      "C:\\mnt\\c\\Users\\ruudk\\Documents\\GitHub"
+    ]
+  }
+}
